@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GeTorX — Gerenciador de Torneios de Xadrez</title>
+  <title>FIDE Arbiter Pro — Gerenciador de Torneios de Xadrez</title>
   
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -121,11 +121,11 @@
               <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded-md">Padrão FIDE</span>
               <span id="header-system-badge" class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-md">Sistema Suíço</span>
             </div>
-            <h1 id="header-tournament-name" class="text-xl sm:text-2xl font-extrabold tracking-tight text-white mt-0.5">Torneio de Xadrez Mestre Chacon 2026</h1>
+            <h1 id="header-tournament-name" class="text-xl sm:text-2xl font-extrabold tracking-tight text-white mt-0.5">Aberto Internacional de Xadrez</h1>
             <p id="header-tournament-meta" class="text-xs text-slate-300 flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5">
-              <span>📍 Chacon Chess e Grupo Escoteiro Paulo Freire (GEPAF)</span>
+              <span>📍 Clube de Xadrez</span>
               <span>•</span>
-              <span>⚖️ Árbitro Principal: AA Niels Pedersen</span>
+              <span>⚖️ Árbitro Principal: AI Carlos Silva</span>
             </p>
           </div>
         </div>
@@ -193,27 +193,6 @@
     </div>
   </header>
 
-<script type="module">
-  // Import the functions you need from the SDKs you need
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
-  // TODO: Add SDKs for Firebase products that you want to use
-  // https://firebase.google.com/docs/web/setup#available-libraries
-
-  // Your web app's Firebase configuration
-  const firebaseConfig = {
-    apiKey: "AIzaSyCtq4i3QCWEVNgt9PzTR5cUYIAbLEhGvC0",
-    authDomain: "teste-2032c.firebaseapp.com",
-    projectId: "teste-2032c",
-    storageBucket: "teste-2032c.firebasestorage.app",
-    messagingSenderId: "730114223401",
-    appId: "1:730114223401:web:feead1273a0843f0741b38"
-  };
-
-  // Initialize Firebase
-  const app = initializeApp(firebaseConfig);
-</script>
-
-  
   <!-- Conteúdo Principal -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
 
@@ -962,9 +941,9 @@
   <!-- JAVASCRIPT: LÓGICA DO TORNEIO, MOTOR FIDE, DESEMPATES E EXPORTAÇÃO    -->
   <!-- ===================================================================== -->
   <script type="module">
-    import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js";
-    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
+    import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     window.FirebaseSDK = {
       initializeApp,
@@ -1127,7 +1106,7 @@
 
     function getFirestoreTournamentDocRef(db, roomCode) {
       const { doc } = window.FirebaseSDK;
-      const appId = typeof __app_id !== 'undefined' ? __app_id : 'fide-arbiter-pro';
+      const appId = typeof __app_id !== 'undefined' && __app_id ? __app_id : 'fide-arbiter-pro';
       return doc(db, 'artifacts', appId, 'public', 'data', 'tournaments', roomCode);
     }
 
@@ -1223,6 +1202,7 @@
         }
 
         const auth = getAuth(app);
+        // REGRA 3: Autenticar obrigatoriamente antes de qualquer operação no Firestore
         if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
           await signInWithCustomToken(auth, __initial_auth_token);
         } else {
@@ -1230,7 +1210,7 @@
         }
 
         const user = auth.currentUser;
-        if (!user) throw new Error('Falha na autenticação anônima do Firebase.');
+        if (!user) throw new Error('Falha na autenticação do Firebase.');
 
         const db = getFirestore(app);
         if (cloudState.unsubscribe) {
@@ -1259,6 +1239,7 @@
             players: state.players,
             rounds: state.rounds,
             arbiterPin: cloudState.arbiterPin || '',
+            updatedBy: user.uid,
             updatedAt: Date.now()
           });
         }
@@ -1331,6 +1312,7 @@
           players: state.players,
           rounds: state.rounds,
           arbiterPin: state.arbiterPin || cloudState.arbiterPin || '',
+          updatedBy: cloudState.user.uid,
           updatedAt: Date.now()
         }, { merge: true });
         updateCloudStatusUI('connected');
@@ -1341,7 +1323,7 @@
     }
 
     function forcePushToCloud() {
-      if (!cloudState.connected) return;
+      if (!cloudState.connected || !cloudState.user) return;
       pushStateToFirestore();
       showToast('Dados locais sincronizados com a nuvem!');
     }
@@ -1353,6 +1335,7 @@
       }
       cloudState.connected = false;
       cloudState.db = null;
+      cloudState.user = null;
       localStorage.removeItem(CLOUD_META_KEY);
       updateCloudStatusUI('offline');
       showToast('Desconectado da nuvem. Operando em modo local.', 'info');
