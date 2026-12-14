@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FIDE Arbiter Pro — Gerenciador de Torneios de Xadrez</title>
-  
+  <title>GeTorX — Gerenciador de Torneios de Xadrez FIDE</title>
+
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  
+
   <!-- Google Fonts: Inter & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-  
+
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
 
@@ -20,7 +20,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 
-  <!-- SheetJS (XLSX) para Exportação Real de Planilhas Excel e Leitura de Arquivos -->
+  <!-- SheetJS (XLSX) para Exportação e Importação de Planilhas Excel -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 
   <script>
@@ -32,12 +32,12 @@
             mono: ['JetBrains Mono', 'monospace'],
           },
           colors: {
-            fide: {
-              dark: '#0f172a',
-              slate: '#1e293b',
-              emerald: '#065f46',
-              gold: '#d97706',
-              goldLight: '#fef3c7'
+            getorx: {
+              navy: '#0F1E32',
+              navyLight: '#182C47',
+              crimson: '#C81E32',
+              crimsonDark: '#A31627',
+              slate: '#475569'
             }
           }
         }
@@ -48,21 +48,34 @@
   <style>
     body {
       font-family: 'Inter', sans-serif;
-      background-color: #f1f5f9;
-      color: #0f172a;
+      background-color: #f8fafc;
+      color: #0f1e32;
     }
     .tabular-nums {
       font-variant-numeric: tabular-nums;
     }
     .chess-pattern {
-      background-color: #0f172a;
-      background-image: 
-        linear-gradient(45deg, rgba(255,255,255,0.03) 25%, transparent 25%), 
-        linear-gradient(-45deg, rgba(255,255,255,0.03) 25%, transparent 25%), 
-        linear-gradient(45deg, transparent 75%, rgba(255,255,255,0.03) 75%), 
-        linear-gradient(-45deg, transparent 75%, rgba(255,255,255,0.03) 75%);
-      background-size: 24px 24px;
-      background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+      background-color: #0f1e32;
+      background-image:
+        linear-gradient(45deg, rgba(200, 30, 50, 0.06) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(255, 255, 255, 0.03) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.03) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(200, 30, 50, 0.06) 75%);
+      background-size: 28px 28px;
+      background-position: 0 0, 0 14px, 14px -14px, -14px 0;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .getorx-x-outline {
+      color: #FFFFFF;
+      -webkit-text-stroke: 2px #C81E32;
+      paint-order: stroke fill;
+      text-shadow: 0 1px 0 #C81E32;
     }
     ::-webkit-scrollbar {
       width: 6px;
@@ -82,78 +95,78 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- Toast / Notificação Flutuante (Substitui alert()) -->
-  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+  <!-- Container de Notificações Flutuantes (Toasts) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
-  <!-- Modal de Confirmação Personalizado (Substitui confirm()) -->
-  <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200 animate-fade-in">
-      <div class="flex items-center gap-3 text-amber-600 mb-3">
-        <div class="p-2 bg-amber-100 rounded-xl">
+  <!-- Modal Global de Confirmação -->
+  <div id="confirm-modal" class="fixed inset-0 bg-[#0F1E32]/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
+      <div class="flex items-start gap-3">
+        <div class="p-2.5 rounded-xl bg-rose-100 text-[#C81E32] shrink-0">
           <i data-lucide="alert-triangle" class="w-6 h-6"></i>
         </div>
-        <h3 id="confirm-title" class="text-lg font-bold text-slate-900">Confirmar Ação</h3>
+        <div class="flex-1">
+          <h3 id="confirm-title" class="text-lg font-bold text-[#0F1E32]">Confirmar Ação</h3>
+          <p id="confirm-message" class="text-sm text-slate-600 mt-1.5 leading-relaxed">Tem certeza que deseja prosseguir?</p>
+        </div>
       </div>
-      <p id="confirm-message" class="text-sm text-slate-600 mb-6 leading-relaxed"></p>
-      <div class="flex justify-end gap-3">
-        <button id="confirm-cancel-btn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Cancelar</button>
-        <button id="confirm-ok-btn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-700 transition shadow-sm">Confirmar</button>
+      <div class="mt-6 flex justify-end gap-2.5">
+        <button id="confirm-cancel-btn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">Cancelar</button>
+        <button id="confirm-ok-btn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-[#C81E32] hover:bg-[#A31627] transition shadow-sm">Confirmar</button>
       </div>
     </div>
   </div>
 
-  <!-- Cabeçalho Institucional FIDE -->
-  <header class="chess-pattern text-white shadow-lg border-b border-slate-800">
+  <!-- ===================================================================== -->
+  <!-- CABEÇALHO INSTITUCIONAL GETORX / FIDE                                 -->
+  <!-- ===================================================================== -->
+  <header class="chess-pattern text-white shadow-lg border-b-2 border-[#C81E32]">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
       <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div class="flex items-center gap-3.5">
-          <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center shadow-lg border border-emerald-400/30 shrink-0">
-            <svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 2v3M10 3.5h4"/>
-              <path d="M8 8h8l1 4H7l1-4z"/>
-              <path d="M7 12l-1 6h12l-1-6"/>
-              <path d="M5 21h14"/>
-              <path d="M6 18h12v3H6z"/>
-            </svg>
+        <div class="flex items-center gap-4">
+          <!-- Marca Tipográfica GeTorX nas Cores Padrão -->
+          <div class="bg-white rounded-2xl px-4 py-2.5 shadow-md border border-slate-200 shrink-0 flex items-center justify-center select-none" aria-label="GeTorX">
+            <span class="font-extrabold text-2xl sm:text-3xl tracking-tight leading-none"><span class="text-[#0F1E32]">G</span><span class="text-[#C81E32]">e</span><span class="text-[#475569]">T</span><span class="text-[#C81E32]">o</span><span class="text-[#0F1E32]">r</span><span class="getorx-x-outline">X</span></span>
           </div>
+
           <div>
-            <div class="flex items-center gap-2">
-              <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded-md">Padrão FIDE</span>
-              <span id="header-system-badge" class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-md">Sistema Suíço</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider bg-[#C81E32] text-white rounded-md shadow-2xs">GeTorX • Padrão FIDE</span>
+              <span id="header-system-badge" class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-[#182C47] text-slate-200 border border-slate-600 rounded-md">FIDE Dutch Swiss System</span>
             </div>
-            <h1 id="header-tournament-name" class="text-xl sm:text-2xl font-extrabold tracking-tight text-white mt-0.5">Aberto Internacional de Xadrez</h1>
-            <p id="header-tournament-meta" class="text-xs text-slate-300 flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5">
-              <span>📍 Clube de Xadrez</span>
+            <h1 id="header-tournament-name" class="text-xl sm:text-2xl font-extrabold tracking-tight text-white mt-0.5">Novo Torneio de Xadrez FIDE</h1>
+            <p id="header-tournament-meta" class="text-xs text-slate-300 flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-0.5">
+              <span>📍 Local a definir</span>
               <span>•</span>
-              <span>⚖️ Árbitro Principal: AI Carlos Silva</span>
+              <span>⚖️ Árbitro Principal: Não informado</span>
             </p>
           </div>
         </div>
 
         <!-- Status Rápido & Ações Globais -->
         <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-          <div class="bg-slate-800/80 border border-slate-700 px-3.5 py-2 rounded-xl text-center">
-            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Jogadores</div>
+          <div class="bg-[#182C47] border border-slate-700 px-3.5 py-2 rounded-xl text-center">
+            <div class="text-[10px] uppercase tracking-wider text-slate-300 font-semibold">Jogadores</div>
             <div id="stat-players-count" class="text-base font-bold text-white tabular-nums">0</div>
           </div>
-          <div class="bg-slate-800/80 border border-slate-700 px-3.5 py-2 rounded-xl text-center">
-            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Rodada</div>
-            <div id="stat-round-progress" class="text-base font-bold text-emerald-400 tabular-nums">0 / 5</div>
+          <div class="bg-[#182C47] border border-slate-700 px-3.5 py-2 rounded-xl text-center">
+            <div class="text-[10px] uppercase tracking-wider text-slate-300 font-semibold">Rodada</div>
+            <div id="stat-round-progress" class="text-base font-bold text-rose-400 tabular-nums">0 / 5</div>
           </div>
           <!-- Botão Status Nuvem / Firebase -->
-          <button onclick="openCloudModal()" id="btn-cloud-status" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 transition flex items-center gap-2.5 text-left">
+          <button onclick="openCloudModal()" id="btn-cloud-status" class="px-3.5 py-2 rounded-xl bg-[#182C47] hover:bg-slate-800 border border-slate-700 transition flex items-center gap-2.5 text-left">
             <span id="cloud-status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0"></span>
             <div>
               <div id="cloud-status-label" class="text-xs font-bold text-white leading-tight">Modo Local</div>
-              <div id="cloud-room-badge" class="text-[10px] font-mono text-slate-400 leading-tight">Configurar Nuvem</div>
+              <div id="cloud-room-badge" class="text-[10px] font-mono text-slate-300 leading-tight">Sincronizar Nuvem</div>
             </div>
           </button>
           <!-- Badge Modo Público / PIN Árbitro -->
-          <button onclick="toggleViewerModePrompt()" id="btn-viewer-mode" class="hidden px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold transition flex items-center gap-1.5" title="Modo Somente Leitura Ativo. Clique para desbloquear como Árbitro.">
+          <button onclick="toggleViewerModePrompt()" id="btn-viewer-mode" class="hidden px-3 py-2 rounded-xl bg-[#C81E32]/20 hover:bg-[#C81E32]/30 text-rose-200 border border-[#C81E32]/50 text-xs font-bold transition flex items-center gap-1.5" title="Modo Somente Leitura Ativo. Clique para desbloquear como Árbitro.">
             <i data-lucide="lock" class="w-4 h-4"></i>
             <span>Modo Público</span>
           </button>
-          <button onclick="resetTournamentPrompt()" data-arbiter-only title="Reiniciar ou criar novo torneio" class="p-2.5 rounded-xl bg-slate-800 hover:bg-red-900/40 text-slate-300 hover:text-red-300 border border-slate-700 transition">
+          <button onclick="resetTournamentPrompt()" data-arbiter-only title="Reiniciar ou criar novo torneio" class="p-2.5 rounded-xl bg-[#182C47] hover:bg-[#C81E32] text-slate-200 hover:text-white border border-slate-700 transition">
             <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
           </button>
         </div>
@@ -170,20 +183,20 @@
         </button>
       </div>
 
-      <!-- Navegação por Abas -->
+      <!-- Navegação em 4 Abas -->
       <nav class="flex overflow-x-auto gap-1.5 mt-5 pt-3 border-t border-slate-800/80 no-scrollbar">
         <button onclick="switchTab('config')" id="tab-btn-config" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition whitespace-nowrap">
           <i data-lucide="settings" class="w-4 h-4"></i>
-          <span>1. Configurações & Desempate</span>
+          <span>1. Configuração & Desempates</span>
         </button>
         <button onclick="switchTab('players')" id="tab-btn-players" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition whitespace-nowrap">
           <i data-lucide="users" class="w-4 h-4"></i>
-          <span>2. Jogadores</span>
+          <span>2. Jogadores & Inscrições</span>
           <span id="badge-players-tab" class="ml-1 px-2 py-0.5 text-xs rounded-full bg-slate-700 text-slate-200 tabular-nums">0</span>
         </button>
         <button onclick="switchTab('rounds')" id="tab-btn-rounds" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition whitespace-nowrap">
           <i data-lucide="swords" class="w-4 h-4"></i>
-          <span>3. Rodadas & Emparceiramentos</span>
+          <span>3. Emparceiramento & Resultados</span>
         </button>
         <button onclick="switchTab('standings')" id="tab-btn-standings" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition whitespace-nowrap">
           <i data-lucide="trophy" class="w-4 h-4"></i>
@@ -193,103 +206,141 @@
     </div>
   </header>
 
-  <!-- Conteúdo Principal -->
+  <!-- ===================================================================== -->
+  <!-- CONTEÚDO PRINCIPAL                                                    -->
+  <!-- ===================================================================== -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
 
-    <!-- ===================================================================== -->
-    <!-- ABA 1: CONFIGURAÇÕES DO TORNEIO & CRITÉRIOS DE DESEMPATE FIDE         -->
-    <!-- ===================================================================== -->
+    <!-- =================================================================== -->
+    <!-- ABA 1: CONFIGURAÇÃO & DESEMPATES FIDE                               -->
+    <!-- =================================================================== -->
     <section id="tab-config" class="tab-content space-y-6">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
+
         <!-- Dados Gerais e Sistema de Emparceiramento -->
         <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
           <div class="flex items-center gap-2.5 pb-4 mb-5 border-b border-slate-100">
-            <div class="p-2 bg-emerald-50 text-emerald-700 rounded-xl">
+            <div class="p-2 bg-rose-50 text-[#C81E32] rounded-xl">
               <i data-lucide="clipboard-list" class="w-5 h-5"></i>
             </div>
             <div>
-              <h2 class="text-lg font-bold text-slate-900">Parâmetros Oficiais do Torneio</h2>
-              <p class="text-xs text-slate-500">Defina a estrutura, ritmo, sistema de emparceiramento e rodadas.</p>
+              <h2 class="text-lg font-bold text-[#0F1E32]">Parâmetros Oficiais do Torneio</h2>
+              <p class="text-xs text-slate-500">Preencha os dados de identificação, equipe de arbitragem, ritmo e sistema de emparceiramento.</p>
             </div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Nome do Torneio -->
             <div class="sm:col-span-2">
-              <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Nome do Torneio *</label>
-              <input type="text" id="cfg-name" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm font-medium" placeholder="Ex: Torneio Aberto FIDE 2026" onchange="saveConfigFromForm()" />
+              <label for="cfg-name" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Nome do Torneio *</label>
+              <input type="text" id="cfg-name" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#C81E32] focus:border-[#C81E32] text-sm font-medium" placeholder="Ex.: I Aberto Internacional GeTorX de Xadrez" oninput="saveConfigFromForm()" onchange="saveConfigFromForm()" />
+              <p class="text-[11px] text-slate-500 mt-1">Instrução: informe a denominação oficial do torneio que será exibida no cabeçalho e nos relatórios PDF/Excel.</p>
+            </div>
+
+            <!-- Local / Cidade -->
+            <div class="sm:col-span-2">
+              <label for="cfg-location" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Local / Cidade</label>
+              <input type="text" id="cfg-location" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#C81E32] focus:border-[#C81E32] text-sm" placeholder="Ex.: Clube de Xadrez / Ginásio Municipal - Cidade/UF" oninput="saveConfigFromForm()" onchange="saveConfigFromForm()" />
+              <p class="text-[11px] text-slate-500 mt-1">Instrução: indique a sede da competição, município e unidade federativa.</p>
+            </div>
+
+            <!-- Data de Início e Data de Término -->
+            <div>
+              <label for="cfg-date-start" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Data de Início</label>
+              <input type="date" id="cfg-date-start" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#C81E32] focus:border-[#C81E32] text-sm" onchange="saveConfigFromForm()" />
+              <p class="text-[11px] text-slate-500 mt-1">Instrução: selecione a data de abertura / 1ª rodada.</p>
             </div>
 
             <div>
-              <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Local / Cidade</label>
-              <input type="text" id="cfg-location" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm" placeholder="Ex: Belo Horizonte - MG" onchange="saveConfigFromForm()" />
+              <label for="cfg-date-end" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Data de Término</label>
+              <input type="date" id="cfg-date-end" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#C81E32] focus:border-[#C81E32] text-sm" onchange="saveConfigFromForm()" />
+              <p class="text-[11px] text-slate-500 mt-1">Instrução: selecione a data de encerramento (opcional para torneios de 1 dia).</p>
             </div>
 
-            <div>
-              <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Árbitro Principal</label>
-              <input type="text" id="cfg-arbiter" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm" placeholder="Ex: AI João Mendes" onchange="saveConfigFromForm()" />
+            <!-- Árbitro Principal -->
+            <div class="sm:col-span-2">
+              <label for="cfg-arbiter" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Árbitro Principal</label>
+              <input type="text" id="cfg-arbiter" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#C81E32] focus:border-[#C81E32] text-sm" placeholder="Ex.: AA/AF Nome Completo do Árbitro Principal" oninput="saveConfigFromForm()" onchange="saveConfigFromForm()" />
+              <p class="text-[11px] text-slate-500 mt-1">Instrução: preencha com a categoria de arbitragem (AI, AF, AN, AR, AA) e o nome completo do Árbitro Principal.</p>
             </div>
 
-            <div>
-              <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Data do Evento</label>
-              <input type="date" id="cfg-date" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm" onchange="saveConfigFromForm()" />
+            <!-- Checkbox: Há mais árbitros na equipe de arbitragem? -->
+            <div class="sm:col-span-2 bg-slate-50 border border-slate-200/90 rounded-xl p-3.5 space-y-3">
+              <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                <input type="checkbox" id="cfg-has-extra-arbiters" onchange="toggleExtraArbitersField()" class="w-4 h-4 rounded border-slate-300 text-[#C81E32] focus:ring-[#C81E32] cursor-pointer" />
+                <span class="text-xs font-bold text-[#0F1E32]">Há mais árbitros na equipe de arbitragem?</span>
+              </label>
+
+              <div id="extra-arbiters-container" class="hidden space-y-1.5 pt-2 border-t border-slate-200/80">
+                <label for="cfg-extra-arbiters" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600">Demais Integrantes da Equipe de Arbitragem</label>
+                <input type="text" id="cfg-extra-arbiters" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-[#C81E32] focus:border-[#C81E32] text-sm" placeholder="Ex.: AA João Silva; AN Maria Souza; Aux. Pedro Costa" oninput="saveConfigFromForm()" onchange="saveConfigFromForm()" />
+                <p class="text-[11px] text-slate-500">Instrução: separe os nomes dos demais integrantes da equipe de arbitragem por ponto e vírgula (<strong>;</strong>).</p>
+              </div>
             </div>
 
+            <!-- Sistema de Emparceiramento (DROP-DOWN) -->
+            <div class="sm:col-span-2 pt-1">
+              <label for="cfg-pairing-system" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Sistema de Emparceiramento</label>
+              <select id="cfg-pairing-system" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#C81E32] focus:border-[#C81E32] text-sm font-medium bg-white" onchange="saveConfigFromForm()">
+                <option value="swiss">FIDE Dutch Swiss System (Sistema Suíço Padrão FIDE)</option>
+                <option value="accelerated_swiss">Sistema Suíço Acelerado</option>
+                <option value="team_swiss">Sistema Suíço por Equipes</option>
+                <option value="roundrobin">Round-Robin (Turno Único - Tabela de Berger)</option>
+                <option value="double_roundrobin">Double Round-Robin (Turno e Returno)</option>
+                <option value="knockout">Eliminatória Simples (Mata-Mata)</option>
+              </select>
+              <p id="pairing-system-desc" class="text-[11px] text-slate-500 mt-1.5">Padrão oficial FIDE Dutch: ordenação por grupos de pontuação, alternância de cores e prevenção de confrontos repetidos.</p>
+            </div>
+
+            <!-- Ritmo de Jogo -->
             <div>
-              <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Ritmo de Jogo</label>
+              <label for="cfg-timecontrol" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Ritmo de Jogo</label>
               <div class="flex items-center gap-1.5">
-                <select id="cfg-timecontrol" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm bg-white" onchange="handleTimeControlChange()">
-                  <option value="Clássico (90min + 30s)">Clássico (90min + 30s)</option>
-                  <option value="Rápido (15min + 10s)">Rápido (15min + 10s)</option>
-                  <option value="Blitz (3min + 2s)">Blitz (3min + 2s)</option>
+                <select id="cfg-timecontrol" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#C81E32] focus:border-[#C81E32] text-sm bg-white" onchange="handleTimeControlChange()">
+                  <option value="Clássico (90m + 30s)">Clássico (90m + 30s)</option>
+                  <option value="Clássico (60m + 30s)">Clássico (60m + 30s)</option>
+                  <option value="Rápido (15m + 10s)">Rápido (15m + 10s)</option>
+                  <option value="Rápido (10m + 5s)">Rápido (10m + 5s)</option>
+                  <option value="Blitz (3m + 2s)">Blitz (3m + 2s)</option>
+                  <option value="Blitz (5m + 0s)">Blitz (5m + 0s)</option>
                   <option value="Personalizado">Personalizado...</option>
                 </select>
-                <button type="button" id="btn-edit-custom-clock" onclick="openCustomClockModal()" title="Configurar relógio personalizado" class="hidden p-2.5 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-300 transition shrink-0">
+                <button type="button" id="btn-edit-custom-clock" onclick="openCustomClockModal()" title="Abrir relógio personalizado" class="hidden p-2.5 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-[#C81E32] border border-slate-300 transition shrink-0">
                   <i data-lucide="clock" class="w-4 h-4"></i>
                 </button>
               </div>
-              <p id="custom-timecontrol-badge" class="hidden text-[11px] font-semibold text-emerald-700 mt-1 flex items-center gap-1">
+              <p id="custom-timecontrol-badge" class="hidden text-[11px] font-semibold text-[#C81E32] mt-1 flex items-center gap-1">
                 <i data-lucide="timer" class="w-3.5 h-3.5"></i>
                 <span id="custom-timecontrol-badge-text"></span>
               </p>
             </div>
 
-            <div class="sm:col-span-2 pt-2">
-              <label for="cfg-pairing-system" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Sistema de Emparceiramento</label>
-              <select id="cfg-pairing-system" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm font-medium bg-white" onchange="saveConfigFromForm()">
-                <option value="swiss">FIDE Dutch Swiss System (Sistema Suíço Padrão)</option>
-                <option value="accelerated_swiss">Sistema Suíço Acelerado (Accelerated Swiss)</option>
-                <option value="team_swiss">Sistema Suíço por Equipes (Team Swiss)</option>
-                <option value="roundrobin">Round-Robin (Todos contra todos — Turno único)</option>
-                <option value="double_roundrobin">Double Round-Robin (Turno e Returno)</option>
-                <option value="knockout">Eliminatória Simples (Mata-Mata)</option>
-              </select>
-              <p id="pairing-system-desc" class="text-[11px] text-slate-500 mt-1.5">Padrão oficial FIDE Dutch: ordenação por grupos de pontuação, alternância de cores e prevenção de repetição.</p>
-            </div>
-
+            <!-- Número de Rodadas -->
             <div id="rounds-input-wrapper">
-              <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Número de Rodadas</label>
+              <label for="cfg-rounds" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Número de Rodadas</label>
               <div class="flex items-center gap-2">
-                <input type="number" id="cfg-rounds" min="1" max="25" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm font-bold tabular-nums" onchange="saveConfigFromForm()" />
+                <input type="number" id="cfg-rounds" min="1" max="25" placeholder="Ex.: 5" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#C81E32] focus:border-[#C81E32] text-sm font-bold tabular-nums" onchange="saveConfigFromForm()" />
                 <button type="button" onclick="suggestRoundsFIDE()" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 whitespace-nowrap transition" title="Calcular número ideal de rodadas com base no nº de jogadores">
                   Sugerir FIDE
                 </button>
               </div>
-              <p id="rounds-hint" class="text-[11px] text-slate-500 mt-1">Para Round-Robin, será ajustado automaticamente para N-1 rodadas.</p>
+              <p id="rounds-hint" class="text-[11px] text-slate-500 mt-1">Para Round-Robin e Double Round-Robin, será calculado automaticamente.</p>
             </div>
 
-            <div>
-              <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Ano Base (Categorias FIDE)</label>
-              <input type="number" id="cfg-baseyear" min="2000" max="2099" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm tabular-nums" onchange="saveConfigFromForm()" />
-              <p class="text-[11px] text-slate-500 mt-1">Usado para calcular Sub-08 a Sub-20 e Sênior 50+/65+.</p>
+            <!-- Ano Base Categorias FIDE -->
+            <div class="sm:col-span-2">
+              <label for="cfg-baseyear" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Ano Base (Cálculo de Categorias Etárias FIDE)</label>
+              <input type="number" id="cfg-baseyear" min="2000" max="2099" placeholder="Ex.: 2026" class="w-full sm:w-48 px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#C81E32] focus:border-[#C81E32] text-sm tabular-nums" onchange="saveConfigFromForm()" />
+              <p class="text-[11px] text-slate-500 mt-1">Define automaticamente Sub-08, Sub-10, Sub-12, Sub-14, Sub-16, Sub-18, Sub-20, Absoluto, Sênior 50+ e Sênior 65+.</p>
             </div>
           </div>
 
           <div class="mt-6 pt-5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-            <span class="text-xs text-emerald-700 font-medium flex items-center gap-1.5">
-              <i data-lucide="check-circle-2" class="w-4 h-4"></i> <span id="save-indicator-text">Alterações salvas automaticamente</span>
+            <span class="text-xs text-slate-600 font-medium flex items-center gap-1.5">
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-[#C81E32]"></i>
+              <span id="save-indicator-text">Alterações salvas automaticamente</span>
             </span>
-            <button onclick="switchTab('players')" class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold shadow-sm transition flex items-center gap-2">
+            <button onclick="switchTab('players')" class="px-5 py-2.5 rounded-xl bg-[#C81E32] hover:bg-[#A31627] text-white text-sm font-semibold shadow-sm transition flex items-center gap-2">
               <span>Avançar para Jogadores</span>
               <i data-lucide="arrow-right" class="w-4 h-4"></i>
             </button>
@@ -300,15 +351,15 @@
         <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col">
           <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
             <div class="flex items-center gap-2.5">
-              <div class="p-2 bg-amber-50 text-amber-600 rounded-xl">
+              <div class="p-2 bg-slate-100 text-[#0F1E32] rounded-xl">
                 <i data-lucide="list-ordered" class="w-5 h-5"></i>
               </div>
               <div>
-                <h2 class="text-lg font-bold text-slate-900">Critérios de Desempate FIDE</h2>
+                <h2 class="text-lg font-bold text-[#0F1E32]">Critérios de Desempate FIDE</h2>
                 <p class="text-xs text-slate-500">Ative e ordene a prioridade (1º, 2º, 3º...).</p>
               </div>
             </div>
-            <button onclick="resetDefaultTiebreakers()" class="text-xs font-semibold text-slate-500 hover:text-slate-800 underline">Padrão FIDE</button>
+            <button onclick="resetDefaultTiebreakers()" data-arbiter-only class="text-xs font-semibold text-slate-500 hover:text-[#C81E32] underline">Padrão FIDE</button>
           </div>
 
           <div id="tiebreakers-list" class="space-y-2 flex-1 overflow-y-auto pr-1">
@@ -323,44 +374,44 @@
       </div>
     </section>
 
-    <!-- ===================================================================== -->
-    <!-- ABA 2: CADASTRO E GESTÃO DE JOGADORES (INDIVIDUAL E EM MASSA)         -->
-    <!-- ===================================================================== -->
+    <!-- =================================================================== -->
+    <!-- ABA 2: JOGADORES & INSCRIÇÕES (INDIVIDUAL E EM MASSA)               -->
+    <!-- =================================================================== -->
     <section id="tab-players" class="tab-content hidden space-y-6">
-      
+
       <!-- Barra de Ferramentas de Jogadores -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
         <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div>
-            <h2 class="text-lg font-bold text-slate-900">Lista de Jogadores Inscritos</h2>
-            <p class="text-xs text-slate-500">Adicione participantes individualmente ou importe uma planilha CSV/TXT/XLSX parametrizada.</p>
+            <h2 class="text-lg font-bold text-[#0F1E32]">Lista de Jogadores Inscritos</h2>
+            <p class="text-xs text-slate-500">Cadastre participantes individualmente, importe arquivo parametrizado (.csv/.txt/.xlsx) ou gerencie presença/Bye.</p>
           </div>
 
           <div class="flex flex-wrap items-center gap-2.5" data-arbiter-only>
-            <button onclick="openPlayerModal()" class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold shadow-sm transition flex items-center gap-2">
+            <button onclick="openPlayerModal()" class="px-4 py-2.5 rounded-xl bg-[#C81E32] hover:bg-[#A31627] text-white text-sm font-semibold shadow-sm transition flex items-center gap-2">
               <i data-lucide="user-plus" class="w-4 h-4"></i>
-              <span>Novo Jogador</span>
+              <span>+ Adicionar Jogador</span>
             </button>
-            <button onclick="openBulkModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold shadow-sm transition flex items-center gap-2">
+            <button onclick="openBulkModal()" class="px-4 py-2.5 rounded-xl bg-[#0F1E32] hover:bg-[#182C47] text-white text-sm font-semibold shadow-sm transition flex items-center gap-2">
               <i data-lucide="upload" class="w-4 h-4"></i>
               <span>Importação em Massa</span>
             </button>
-            <button onclick="loadSamplePlayers()" class="px-3.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-sm font-semibold transition flex items-center gap-2">
-              <i data-lucide="sparkles" class="w-4 h-4"></i>
-              <span>Carregar Exemplo (12)</span>
+            <button onclick="loadSamplePlayers()" class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#0F1E32] border border-slate-300 text-sm font-semibold transition flex items-center gap-2">
+              <i data-lucide="sparkles" class="w-4 h-4 text-[#C81E32]"></i>
+              <span>Carregar 12 Jogadores de Exemplo</span>
             </button>
           </div>
         </div>
 
-        <!-- Filtro e Busca -->
-        <div class="mt-4 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <!-- Filtro, Totalizadores e Busca -->
+        <div class="mt-4 pt-4 border-t border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div class="relative flex-1 max-w-md">
             <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-            <input type="text" id="player-search" oninput="renderPlayersTable()" placeholder="Buscar por nome, categoria ou rating..." class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" />
+            <input type="text" id="player-search" oninput="renderPlayersTable()" placeholder="Buscar por nome, equipe, categoria ou rating..." class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-[#C81E32] focus:border-[#C81E32]" />
           </div>
-          <div class="flex items-center gap-2 text-xs text-slate-500">
-            <span id="players-summary-text">0 jogadores cadastrados</span>
-            <button onclick="clearAllPlayersPrompt()" data-arbiter-only class="ml-2 text-red-600 hover:underline font-semibold">Limpar Todos</button>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span id="players-summary-text" class="text-slate-600 font-semibold">0 jogadores cadastrados</span>
+            <button onclick="clearAllPlayersPrompt()" data-arbiter-only class="ml-2 text-[#C81E32] hover:underline font-semibold">Limpar Todos</button>
           </div>
         </div>
       </div>
@@ -372,11 +423,11 @@
             <thead>
               <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <th class="py-3.5 px-4 w-14 text-center">Nº</th>
-                <th class="py-3.5 px-4">Nome do Jogador</th>
+                <th class="py-3.5 px-4">Nome do Jogador / Equipe</th>
                 <th class="py-3.5 px-4 text-right">Rating</th>
                 <th class="py-3.5 px-4 text-center">Gênero</th>
                 <th class="py-3.5 px-4">Nascimento / Categoria FIDE</th>
-                <th class="py-3.5 px-4 text-center">Status / Bye</th>
+                <th class="py-3.5 px-4 text-center">Status (Ativo / Bye / Inativo)</th>
                 <th class="py-3.5 px-4 text-right">Ações</th>
               </tr>
             </thead>
@@ -389,46 +440,46 @@
           <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
             <i data-lucide="users" class="w-7 h-7"></i>
           </div>
-          <h3 class="text-base font-bold text-slate-800">Nenhum jogador inscrito ainda</h3>
-          <p class="text-xs text-slate-500 max-w-md mx-auto mt-1 mb-4">Cadastre os jogadores individualmente, importe um arquivo CSV ou carregue a lista de exemplo para iniciar o emparceiramento.</p>
-          <div class="flex justify-center gap-2">
-            <button onclick="openPlayerModal()" class="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 transition">Adicionar Jogador</button>
-            <button onclick="loadSamplePlayers()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200 transition">Carregar Exemplo</button>
+          <h3 class="text-base font-bold text-[#0F1E32]">Nenhum jogador inscrito ainda</h3>
+          <p class="text-xs text-slate-500 max-w-md mx-auto mt-1 mb-4">Cadastre os jogadores individualmente, importe um arquivo CSV/Excel ou carregue os 12 jogadores de exemplo para iniciar o emparceiramento.</p>
+          <div class="flex flex-wrap justify-center gap-2">
+            <button onclick="openPlayerModal()" data-arbiter-only class="px-4 py-2 rounded-xl bg-[#C81E32] text-white text-xs font-semibold hover:bg-[#A31627] transition">+ Adicionar Jogador</button>
+            <button onclick="loadSamplePlayers()" data-arbiter-only class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200 transition">Carregar 12 Jogadores de Exemplo</button>
           </div>
         </div>
       </div>
 
       <div class="flex justify-end">
-        <button onclick="switchTab('rounds')" class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold shadow-sm transition flex items-center gap-2">
-          <span>Ir para Emparceiramentos</span>
+        <button onclick="switchTab('rounds')" class="px-5 py-2.5 rounded-xl bg-[#C81E32] hover:bg-[#A31627] text-white text-sm font-semibold shadow-sm transition flex items-center gap-2">
+          <span>Avançar para Emparceiramentos</span>
           <i data-lucide="arrow-right" class="w-4 h-4"></i>
         </button>
       </div>
     </section>
 
-    <!-- ===================================================================== -->
-    <!-- ABA 3: MOTOR DE EMPARCEIRAMENTO E GESTÃO DE RODADAS                   -->
-    <!-- ===================================================================== -->
+    <!-- =================================================================== -->
+    <!-- ABA 3: EMPARCEIRAMENTO & RESULTADOS                                 -->
+    <!-- =================================================================== -->
     <section id="tab-rounds" class="tab-content hidden space-y-6">
-      
+
       <!-- Controle Superior de Rodadas -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-xs font-bold uppercase tracking-wider text-slate-500 mr-1">Rodadas:</span>
             <div id="rounds-selector-pills" class="flex flex-wrap gap-1.5">
-              <!-- Botões das rodadas 1, 2, 3... -->
+              <!-- Botões das rodadas R1, R2, R3... -->
             </div>
           </div>
 
           <div class="flex flex-wrap items-center gap-2.5">
-            <button id="btn-generate-round" onclick="generateNextRound()" data-arbiter-only class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold shadow-sm transition flex items-center gap-2">
+            <button id="btn-generate-round" onclick="generateNextRound()" data-arbiter-only class="px-4 py-2.5 rounded-xl bg-[#C81E32] hover:bg-[#A31627] text-white text-sm font-semibold shadow-sm transition flex items-center gap-2">
               <i data-lucide="play" class="w-4 h-4"></i>
-              <span id="btn-generate-round-label">Gerar Rodada 1</span>
+              <span id="btn-generate-round-label">Gerar Próxima Rodada (R1)</span>
             </button>
-            <button id="btn-delete-last-round" onclick="deleteLastRoundPrompt()" data-arbiter-only class="hidden px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5" title="Utilizar apenas em caso de erro no registro dos resultados ou emparceiramento">
-              <i data-lucide="trash-2" class="w-4 h-4"></i>
-              <span id="btn-delete-last-round-label">Excluir Última Rodada</span>
+            <button id="btn-delete-last-round" onclick="deleteLastRoundPrompt()" data-arbiter-only class="hidden px-4 py-2.5 rounded-xl bg-[#0F1E32] hover:bg-slate-950 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5" title="Utilizar apenas em caso de erro no registro dos resultados ou emparceiramento">
+              <i data-lucide="trash-2" class="w-4 h-4 text-rose-400"></i>
+              <span id="btn-delete-last-round-label">Excluir Última Rodada (R1)</span>
             </button>
           </div>
         </div>
@@ -439,14 +490,14 @@
         <div id="round-header-bar" class="bg-slate-50 px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div class="flex items-center gap-2">
-              <h3 id="current-round-title" class="text-base font-bold text-slate-900">Nenhuma rodada gerada</h3>
+              <h3 id="current-round-title" class="text-base font-bold text-[#0F1E32]">Nenhuma rodada gerada</h3>
               <span id="current-round-status-badge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-bold"></span>
             </div>
-            <p id="current-round-subtitle" class="text-xs text-slate-500 mt-0.5">Clique em "Gerar Rodada 1" após cadastrar pelo menos 2 jogadores.</p>
+            <p id="current-round-subtitle" class="text-xs text-slate-500 mt-0.5">Clique em "Gerar Próxima Rodada (R1)" após cadastrar pelo menos 2 jogadores.</p>
           </div>
           <div class="flex items-center gap-2">
-            <button id="btn-export-round-pdf" onclick="exportRoundPDF()" class="hidden px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold transition flex items-center gap-1.5 shadow-sm">
-              <i data-lucide="printer" class="w-4 h-4 text-red-600"></i>
+            <button id="btn-export-round-pdf" onclick="exportRoundPDF()" class="hidden px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold transition flex items-center gap-1.5 shadow-2xs">
+              <i data-lucide="printer" class="w-4 h-4 text-[#C81E32]"></i>
               <span>Imprimir Emparceiramento (PDF)</span>
             </button>
           </div>
@@ -457,13 +508,18 @@
           <!-- Renderizado via JS -->
         </div>
 
+        <!-- Lista de Jogadores Inativos na Rodada (se houver) -->
+        <div id="round-inactive-box" class="hidden px-5 py-3.5 bg-slate-50 border-t border-slate-200 text-xs text-slate-600">
+          <!-- Renderizado via JS -->
+        </div>
+
         <div id="rounds-empty-state" class="py-16 px-4 text-center">
-          <div class="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3">
+          <div class="w-14 h-14 rounded-2xl bg-rose-50 text-[#C81E32] flex items-center justify-center mx-auto mb-3">
             <i data-lucide="swords" class="w-7 h-7"></i>
           </div>
-          <h3 class="text-base font-bold text-slate-800">Pronto para iniciar o torneio</h3>
-          <p class="text-xs text-slate-500 max-w-md mx-auto mt-1 mb-5">O motor de emparceiramento aplicará as regras oficiais de ordenação por rating/pontuação, alternância de cores e prevenção de repetição de adversários.</p>
-          <button onclick="generateNextRound()" data-arbiter-only class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold shadow-sm transition inline-flex items-center gap-2">
+          <h3 class="text-base font-bold text-[#0F1E32]">Pronto para iniciar o torneio</h3>
+          <p class="text-xs text-slate-500 max-w-md mx-auto mt-1 mb-5">O motor de emparceiramento aplicará as regras oficiais do sistema selecionado, priorizando a alternância de cores e evitando confrontos repetidos.</p>
+          <button onclick="generateNextRound()" data-arbiter-only class="px-5 py-2.5 rounded-xl bg-[#C81E32] hover:bg-[#A31627] text-white text-sm font-semibold shadow-sm transition inline-flex items-center gap-2">
             <i data-lucide="play" class="w-4 h-4"></i>
             <span>Gerar Rodada 1 Agora</span>
           </button>
@@ -471,35 +527,35 @@
       </div>
     </section>
 
-    <!-- ===================================================================== -->
-    <!-- ABA 4: CLASSIFICAÇÃO (PARCIAL E FINAL) & EXPORTAÇÃO                   -->
-    <!-- ===================================================================== -->
+    <!-- =================================================================== -->
+    <!-- ABA 4: CLASSIFICAÇÃO & EXPORTAÇÃO                                   -->
+    <!-- =================================================================== -->
     <section id="tab-standings" class="tab-content hidden space-y-6">
-      
+
       <!-- Cabeçalho de Filtros e Exportação -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <div class="flex items-center gap-2.5">
-              <h2 id="standings-main-title" class="text-lg font-bold text-slate-900">Classificação Parcial</h2>
-              <span id="standings-round-pill" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Após Rodada 0</span>
+              <h2 id="standings-main-title" class="text-lg font-bold text-[#0F1E32]">Classificação Parcial</h2>
+              <span id="standings-round-pill" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-[#C81E32]">Após Rodada 0</span>
             </div>
-            <p class="text-xs text-slate-500 mt-0.5">Consulte resultados parciais por rodada, filtre por categoria/gênero e exporte relatórios oficiais.</p>
+            <p class="text-xs text-slate-500 mt-0.5">Consulte resultados parciais por rodada, filtre por gênero/categoria e exporte relatórios oficiais.</p>
           </div>
 
           <!-- Botões de Exportação -->
           <div class="flex flex-wrap items-center gap-2.5">
-            <button onclick="exportStandingsPDF()" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-2">
+            <button onclick="exportStandingsPDF()" class="px-4 py-2.5 rounded-xl bg-[#C81E32] hover:bg-[#A31627] text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-2">
               <i data-lucide="file-text" class="w-4 h-4"></i>
               <span>Exportar PDF Oficial</span>
             </button>
-            <button onclick="exportStandingsExcel()" class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-2">
+            <button onclick="exportStandingsExcel()" class="px-4 py-2.5 rounded-xl bg-[#0F1E32] hover:bg-[#182C47] text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-2">
               <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
-              <span>Exportar Excel (.xlsx)</span>
+              <span>Exportar Planilha Excel (.xlsx)</span>
             </button>
             <button onclick="exportStandingsCSV()" class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition flex items-center gap-2">
               <i data-lucide="download" class="w-4 h-4"></i>
-              <span>CSV</span>
+              <span>Exportar CSV</span>
             </button>
           </div>
         </div>
@@ -516,12 +572,13 @@
             <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Filtrar por Gênero</label>
             <select id="standings-filter-gender" onchange="renderStandingsTable()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
               <option value="ALL">Todos (Absoluto)</option>
-              <option value="M">Masculino</option>
-              <option value="F">Feminino</option>
+              <option value="M">Masculino (M)</option>
+              <option value="F">Feminino (F)</option>
+              <option value="O">Outro / Não informado</option>
             </select>
           </div>
           <div>
-            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Filtrar por Categoria FIDE</label>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Filtrar por Categoria Etária FIDE</label>
             <select id="standings-filter-category" onchange="renderStandingsTable()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
               <option value="ALL">Todas as Categorias</option>
               <option value="Sub-08">Sub-08</option>
@@ -531,7 +588,7 @@
               <option value="Sub-16">Sub-16</option>
               <option value="Sub-18">Sub-18</option>
               <option value="Sub-20">Sub-20</option>
-              <option value="Adulto">Adulto (21 a 49)</option>
+              <option value="Absoluto">Absoluto (21 a 49)</option>
               <option value="Sênior 50+">Sênior 50+</option>
               <option value="Sênior 65+">Sênior 65+</option>
             </select>
@@ -562,12 +619,12 @@
   <!-- ===================================================================== -->
   <!-- MODAL 1: CADASTRO / EDIÇÃO INDIVIDUAL DE JOGADOR                      -->
   <!-- ===================================================================== -->
-  <div id="player-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+  <div id="player-modal" class="fixed inset-0 bg-[#0F1E32]/70 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 overflow-hidden">
-      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+      <div class="px-6 py-4 bg-[#0F1E32] text-white flex items-center justify-between border-b-2 border-[#C81E32]">
         <div class="flex items-center gap-2.5">
-          <i data-lucide="user-plus" class="w-5 h-5 text-emerald-400"></i>
-          <h3 id="player-modal-title" class="text-base font-bold">Cadastrar Jogador</h3>
+          <i data-lucide="user-plus" class="w-5 h-5 text-rose-400"></i>
+          <h3 id="player-modal-title" class="text-base font-bold">Adicionar Jogador</h3>
         </div>
         <button onclick="closePlayerModal()" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
           <i data-lucide="x" class="w-5 h-5"></i>
@@ -579,21 +636,22 @@
 
         <div>
           <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Nome Completo do Jogador *</label>
-          <input type="text" id="player-name" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 text-sm font-medium" placeholder="Ex: Magnus Carlsen" />
+          <input type="text" id="player-name" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#C81E32] text-sm font-medium" placeholder="Ex.: Magnus Carlsen" />
         </div>
 
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Rating (Opcional)</label>
-            <input type="number" id="player-rating" min="0" max="3500" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 text-sm tabular-nums" placeholder="Ex: 2150 (ou vazio)" />
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Rating FIDE/Nacional</label>
+            <input type="number" id="player-rating" min="0" max="3500" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#C81E32] text-sm tabular-nums" placeholder="0 (S/R)" />
           </div>
 
           <div>
             <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Gênero (Opcional)</label>
-            <select id="player-gender" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 text-sm bg-white">
+            <select id="player-gender" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#C81E32] text-sm bg-white">
               <option value="">Não informado</option>
               <option value="M">Masculino (M)</option>
               <option value="F">Feminino (F)</option>
+              <option value="O">Outro (O)</option>
             </select>
           </div>
         </div>
@@ -601,20 +659,25 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Data de Nascimento</label>
-            <input type="date" id="player-birthdate" onchange="updateModalCategoryPreview()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 text-sm" />
+            <input type="date" id="player-birthdate" onchange="updateModalCategoryPreview()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#C81E32] text-sm" />
           </div>
 
           <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Categoria FIDE</label>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Categoria Etária FIDE</label>
             <div id="player-category-preview" class="px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-sm font-semibold text-slate-700">
-              Livre / Não inf.
+              Absoluto
             </div>
           </div>
         </div>
 
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Equipe / Clube (Opcional)</label>
+          <input type="text" id="player-team" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#C81E32] text-sm" placeholder="Ex.: Clube de Xadrez BH" />
+        </div>
+
         <div class="pt-4 border-t border-slate-100 flex justify-end gap-2.5">
           <button type="button" onclick="closePlayerModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Cancelar</button>
-          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 transition shadow-sm">Salvar Jogador</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#C81E32] hover:bg-[#A31627] transition shadow-sm">Salvar Jogador</button>
         </div>
       </form>
     </div>
@@ -623,11 +686,11 @@
   <!-- ===================================================================== -->
   <!-- MODAL 2: IMPORTAÇÃO EM MASSA DE JOGADORES (CSV / TXT / EXCEL)         -->
   <!-- ===================================================================== -->
-  <div id="bulk-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+  <div id="bulk-modal" class="fixed inset-0 bg-[#0F1E32]/70 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
-      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+      <div class="px-6 py-4 bg-[#0F1E32] text-white flex items-center justify-between shrink-0 border-b-2 border-[#C81E32]">
         <div class="flex items-center gap-2.5">
-          <i data-lucide="upload" class="w-5 h-5 text-emerald-400"></i>
+          <i data-lucide="upload" class="w-5 h-5 text-rose-400"></i>
           <div>
             <h3 class="text-base font-bold">Importação em Massa de Jogadores</h3>
             <p class="text-xs text-slate-300">Importe arquivos parametrizados (.csv, .txt, .xlsx) ou cole os dados abaixo.</p>
@@ -641,34 +704,34 @@
       <div class="p-6 space-y-4 overflow-y-auto text-sm">
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1.5">
           <div class="flex items-center justify-between">
-            <span class="font-bold text-slate-800">Layout Parametrizado Aceito (separado por ponto e vírgula <code>;</code> ou vírgula <code>,</code>):</span>
-            <button type="button" onclick="downloadSampleCSVTemplate()" class="text-emerald-700 font-bold hover:underline flex items-center gap-1">
+            <span class="font-bold text-[#0F1E32]">Layout Parametrizado (separado por <code>;</code> ou <code>,</code>):</span>
+            <button type="button" onclick="downloadSampleCSVTemplate()" class="text-[#C81E32] font-bold hover:underline flex items-center gap-1">
               <i data-lucide="download" class="w-3.5 h-3.5"></i> Baixar Modelo CSV
             </button>
           </div>
-          <div class="font-mono bg-white p-2 rounded-lg border border-slate-200 text-[11px] text-slate-700">
-            Nome;Rating;Genero;DataNascimento<br/>
-            GM Rafael Leitão;2590;M;1979-12-28<br/>
-            WIM Juliana Terao;2280;F;1991-07-11<br/>
-            Lucas Almeida;1850;M;2008-04-15
+          <div class="font-mono bg-white p-2.5 rounded-lg border border-slate-200 text-[11px] text-slate-700 overflow-x-auto">
+            Nome;Rating;Genero;DataNascimento;Equipe<br/>
+            GM Rafael Leitão;2590;M;1979-12-28;Clube São Paulo<br/>
+            WIM Juliana Terao;2280;F;1991-07-11;Clube Campinas<br/>
+            Lucas Almeida;1850;M;2008-04-15;Equipe Minas
           </div>
-          <p class="text-[11px] text-slate-500">Apenas o <strong>Nome</strong> é obrigatório. Rating, Gênero (M/F) e Data de Nascimento (AAAA-MM-DD ou DD/MM/AAAA) são opcionais.</p>
+          <p class="text-[11px] text-slate-500">Apenas o <strong>Nome</strong> é obrigatório. Rating, Gênero (M/F/O), Data de Nascimento (AAAA-MM-DD ou DD/MM/AAAA) e Equipe são opcionais.</p>
         </div>
 
         <div>
           <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Selecionar Arquivo (.csv, .txt, .xlsx)</label>
-          <input type="file" id="bulk-file-input" accept=".csv,.txt,.xlsx,.xls" onchange="handleBulkFileUpload(event)" class="w-full text-xs text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 border border-slate-300 rounded-xl p-1.5" />
+          <input type="file" id="bulk-file-input" accept=".csv,.txt,.xlsx,.xls" onchange="handleBulkFileUpload(event)" class="w-full text-xs text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-rose-50 file:text-[#C81E32] hover:file:bg-rose-100 border border-slate-300 rounded-xl p-1.5" />
         </div>
 
         <div>
           <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Ou Cole os Dados Aqui (1 jogador por linha)</label>
-          <textarea id="bulk-text-input" rows="6" placeholder="Nome;Rating;Genero;DataNascimento&#10;Ana Beatriz Silva;1920;F;2005-09-20&#10;Pedro Henrique Costa;1740;M;1998-02-10" class="w-full p-3 rounded-xl border border-slate-300 font-mono text-xs focus:ring-2 focus:ring-emerald-500"></textarea>
+          <textarea id="bulk-text-input" rows="6" placeholder="Nome;Rating;Genero;DataNascimento;Equipe&#10;Ana Beatriz Silva;1920;F;2005-09-20;Clube Norte&#10;Pedro Henrique Costa;1740;M;1998-02-10;Clube Sul" class="w-full p-3 rounded-xl border border-slate-300 font-mono text-xs focus:ring-2 focus:ring-[#C81E32]"></textarea>
         </div>
       </div>
 
       <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-2.5 shrink-0">
         <button type="button" onclick="closeBulkModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 bg-white border border-slate-300 hover:bg-slate-100 transition">Cancelar</button>
-        <button type="button" onclick="processBulkImport()" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 transition shadow-sm">Importar Jogadores</button>
+        <button type="button" onclick="processBulkImport()" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#C81E32] hover:bg-[#A31627] transition shadow-sm">Importar Jogadores</button>
       </div>
     </div>
   </div>
@@ -676,11 +739,11 @@
   <!-- ===================================================================== -->
   <!-- MODAL 3: NUVEM & SINCRONIZAÇÃO ONLINE (FIREBASE FIRESTORE + AUTH)     -->
   <!-- ===================================================================== -->
-  <div id="cloud-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+  <div id="cloud-modal" class="fixed inset-0 bg-[#0F1E32]/70 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
-      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+      <div class="px-6 py-4 bg-[#0F1E32] text-white flex items-center justify-between shrink-0 border-b-2 border-[#C81E32]">
         <div class="flex items-center gap-3">
-          <div class="p-2 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-xl">
+          <div class="p-2 bg-[#C81E32]/20 text-rose-300 border border-[#C81E32]/40 rounded-xl">
             <i data-lucide="cloud" class="w-5 h-5"></i>
           </div>
           <div>
@@ -699,11 +762,11 @@
           <div class="flex items-center gap-3">
             <span id="cloud-modal-dot" class="w-3 h-3 rounded-full bg-slate-400 shrink-0"></span>
             <div>
-              <div id="cloud-modal-status-title" class="font-bold text-slate-900">Desconectado (Armazenamento Local)</div>
+              <div id="cloud-modal-status-title" class="font-bold text-[#0F1E32]">Desconectado (Armazenamento Local)</div>
               <div id="cloud-modal-status-desc" class="text-xs text-slate-500">Configure a sala e as credenciais do Firebase abaixo para sincronizar.</div>
             </div>
           </div>
-          <button type="button" id="btn-cloud-disconnect" onclick="disconnectCloud()" class="hidden px-3 py-1.5 rounded-lg bg-red-100 hover:bg-red-200 text-red-700 text-xs font-bold transition">
+          <button type="button" id="btn-cloud-disconnect" onclick="disconnectCloud()" class="hidden px-3 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-[#C81E32] text-xs font-bold transition">
             Desconectar
           </button>
         </div>
@@ -713,7 +776,7 @@
           <div>
             <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Código da Sala / ID do Torneio *</label>
             <div class="flex gap-2">
-              <input type="text" id="cloud-room-code" placeholder="EX: ABERTO-FIDE-2026" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-sm uppercase focus:ring-2 focus:ring-emerald-500" />
+              <input type="text" id="cloud-room-code" placeholder="EX: GETORX-2026" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-sm uppercase focus:ring-2 focus:ring-[#C81E32]" />
               <button type="button" onclick="generateRandomRoomCode()" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold whitespace-nowrap" title="Gerar código aleatório">
                 Gerar
               </button>
@@ -723,22 +786,22 @@
 
           <div>
             <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">PIN de Segurança do Árbitro</label>
-            <input type="text" id="cloud-arbiter-pin" placeholder="Ex: 1234" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-sm focus:ring-2 focus:ring-emerald-500" />
+            <input type="text" id="cloud-arbiter-pin" placeholder="Ex: 1234" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-sm focus:ring-2 focus:ring-[#C81E32]" />
             <p class="text-[11px] text-slate-500 mt-1">Exigido para desbloquear edição no link público.</p>
           </div>
         </div>
 
         <!-- Compartilhamento de Links (Público e Árbitro) -->
-        <div id="cloud-share-box" class="hidden p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-3">
-          <div class="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
-            <i data-lucide="share-2" class="w-4 h-4"></i> Links de Compartilhamento da Sala (<span id="share-room-name" class="font-mono"></span>)
+        <div id="cloud-share-box" class="hidden p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="text-xs font-bold text-[#0F1E32] flex items-center gap-1.5">
+            <i data-lucide="share-2" class="w-4 h-4 text-[#C81E32]"></i> Links de Compartilhamento da Sala (<span id="share-room-name" class="font-mono"></span>)
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <button type="button" onclick="copyShareLink('public')" class="px-3.5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-xs transition">
+            <button type="button" onclick="copyShareLink('public')" class="px-3.5 py-2.5 rounded-xl bg-[#C81E32] hover:bg-[#A31627] text-white text-xs font-bold flex items-center justify-center gap-2 shadow-2xs transition">
               <i data-lucide="eye" class="w-4 h-4"></i>
-              <span>Copiar Link Público (Espectadores)</span>
+              <span>Copiar Link Público (Somente Leitura)</span>
             </button>
-            <button type="button" onclick="copyShareLink('arbiter')" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-xs transition">
+            <button type="button" onclick="copyShareLink('arbiter')" class="px-3.5 py-2.5 rounded-xl bg-[#0F1E32] hover:bg-[#182C47] text-white text-xs font-bold flex items-center justify-center gap-2 shadow-2xs transition">
               <i data-lucide="shield-check" class="w-4 h-4"></i>
               <span>Copiar Link de Árbitro (Edição)</span>
             </button>
@@ -751,12 +814,12 @@
             <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">Objeto de Configuração (firebaseConfig)</label>
             <span id="firebase-env-badge" class="hidden px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">Ambiente Pré-Configurado</span>
           </div>
-          <textarea id="firebase-config-input" rows="5" placeholder='Cole aqui o objeto firebaseConfig do seu projeto Firebase:&#10;{&#10;  "apiKey": "AIzaSy...",&#10;  "authDomain": "seu-projeto.firebaseapp.com",&#10;  "projectId": "seu-projeto",&#10;  "storageBucket": "seu-projeto.appspot.com",&#10;  "messagingSenderId": "123456789",&#10;  "appId": "1:123456789:web:abcdef"&#10;}' class="w-full p-3 rounded-xl border border-slate-300 font-mono text-xs focus:ring-2 focus:ring-emerald-500"></textarea>
+          <textarea id="firebase-config-input" rows="5" placeholder='Cole aqui o objeto firebaseConfig do seu projeto Firebase:&#10;{&#10;  "apiKey": "AIzaSy...",&#10;  "authDomain": "seu-projeto.firebaseapp.com",&#10;  "projectId": "seu-projeto",&#10;  "storageBucket": "seu-projeto.appspot.com",&#10;  "messagingSenderId": "123456789",&#10;  "appId": "1:123456789:web:abcdef"&#10;}' class="w-full p-3 rounded-xl border border-slate-300 font-mono text-xs focus:ring-2 focus:ring-[#C81E32]"></textarea>
 
           <details class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-600">
-            <summary class="font-bold text-slate-800 cursor-pointer select-none">Como criar seu banco Firebase gratuito em 2 minutos</summary>
+            <summary class="font-bold text-[#0F1E32] cursor-pointer select-none">Como criar seu banco Firebase gratuito em 2 minutos</summary>
             <ol class="list-decimal ml-4 mt-2 space-y-1.5 leading-relaxed">
-              <li>Acesse <a href="https://console.firebase.google.com/" target="_blank" rel="noopener" class="text-emerald-700 font-semibold underline">console.firebase.google.com</a> e clique em <strong>Adicionar projeto</strong>.</li>
+              <li>Acesse <a href="https://console.firebase.google.com/" target="_blank" rel="noopener" class="text-[#C81E32] font-semibold underline">console.firebase.google.com</a> e clique em <strong>Adicionar projeto</strong>.</li>
               <li>No menu esquerdo, vá em <strong>Criação &gt; Firestore Database</strong>, clique em <strong>Criar banco de dados</strong> e inicie em <em>Modo de teste</em>.</li>
               <li>Vá em <strong>Criação &gt; Authentication &gt; Vamos começar</strong> e ative o provedor <strong>Anônimo (Anonymous)</strong>.</li>
               <li>Clique na engrenagem (<strong>Configurações do projeto</strong>), role até <em>Seus aplicativos</em>, clique no ícone Web (<code>&lt;/&gt;</code>) e copie o bloco <code>firebaseConfig = { ... }</code> para colar acima.</li>
@@ -771,7 +834,7 @@
         </button>
         <div class="flex gap-2 ml-auto">
           <button type="button" onclick="closeCloudModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 bg-white border border-slate-300 hover:bg-slate-100 transition">Fechar</button>
-          <button type="button" onclick="connectToFirebaseFromForm()" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 transition shadow-sm flex items-center gap-2">
+          <button type="button" onclick="connectToFirebaseFromForm()" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#C81E32] hover:bg-[#A31627] transition shadow-sm flex items-center gap-2">
             <i data-lucide="cloud-upload" class="w-4 h-4"></i>
             <span>Conectar & Sincronizar</span>
           </button>
@@ -783,19 +846,19 @@
   <!-- ===================================================================== -->
   <!-- MODAL 4: DESBLOQUEIO DE PIN DO ÁRBITRO (MODO PÚBLICO -> ÁRBITRO)      -->
   <!-- ===================================================================== -->
-  <div id="pin-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+  <div id="pin-modal" class="fixed inset-0 bg-[#0F1E32]/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 border border-slate-200">
-      <div class="flex items-center gap-2.5 text-slate-900 mb-2">
-        <div class="p-2 bg-amber-100 text-amber-700 rounded-xl">
+      <div class="flex items-center gap-2.5 text-[#0F1E32] mb-2">
+        <div class="p-2 bg-rose-100 text-[#C81E32] rounded-xl">
           <i data-lucide="key-round" class="w-5 h-5"></i>
         </div>
         <h3 class="text-base font-bold">Acesso Restrito da Arbitragem</h3>
       </div>
       <p class="text-xs text-slate-500 mb-4">Informe o PIN definido pelo organizador da sala para habilitar a edição dos resultados.</p>
-      <input type="password" id="pin-verify-input" placeholder="Digite o PIN do Árbitro" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-sm mb-4 focus:ring-2 focus:ring-emerald-500" onkeydown="if(event.key==='Enter') verifyArbiterPin()" />
+      <input type="password" id="pin-verify-input" placeholder="Digite o PIN do Árbitro" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-sm mb-4 focus:ring-2 focus:ring-[#C81E32]" onkeydown="if(event.key==='Enter') verifyArbiterPin()" />
       <div class="flex justify-end gap-2">
         <button type="button" onclick="closePinModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200">Cancelar</button>
-        <button type="button" onclick="verifyArbiterPin()" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800">Desbloquear</button>
+        <button type="button" onclick="verifyArbiterPin()" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#C81E32] hover:bg-[#A31627]">Desbloquear</button>
       </div>
     </div>
   </div>
@@ -803,17 +866,17 @@
   <!-- ===================================================================== -->
   <!-- MODAL 5: RELÓGIO DE XADREZ ESTILIZADO (RITMO PERSONALIZADO FIDE)      -->
   <!-- ===================================================================== -->
-  <div id="custom-clock-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+  <div id="custom-clock-modal" class="fixed inset-0 bg-[#0F1E32]/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-3xl shadow-2xl max-w-xl w-full border border-slate-200 overflow-hidden">
       <!-- Cabeçalho -->
-      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+      <div class="px-6 py-4 bg-[#0F1E32] text-white flex items-center justify-between border-b-2 border-[#C81E32]">
         <div class="flex items-center gap-2.5">
-          <div class="p-2 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-xl">
+          <div class="p-2 bg-[#C81E32]/20 text-rose-300 border border-[#C81E32]/40 rounded-xl">
             <i data-lucide="timer" class="w-5 h-5"></i>
           </div>
           <div>
-            <h3 class="text-base font-bold">Relógio Oficial — Ritmo Personalizado</h3>
-            <p class="text-xs text-slate-300">Configure o tempo de reflexão e o acréscimo (opcional).</p>
+            <h3 class="text-base font-bold">Relógio Digital FIDE — Ritmo Personalizado</h3>
+            <p class="text-xs text-slate-300">Configure o tempo de reflexão e o acréscimo opcional.</p>
           </div>
         </div>
         <button type="button" onclick="closeCustomClockModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
@@ -822,12 +885,12 @@
       </div>
 
       <div class="p-6 space-y-5">
-        <!-- Modelo Estilizado de Relógio Digital de Xadrez (Estilo DGT) -->
-        <div class="bg-gradient-to-b from-slate-800 via-slate-900 to-slate-950 rounded-2xl p-4 sm:p-5 shadow-xl border-2 border-slate-700 relative">
+        <!-- Modelo Estilizado de Relógio Digital de Xadrez (Estilo DGT / GeTorX) -->
+        <div class="bg-gradient-to-b from-[#0F1E32] via-[#132640] to-slate-950 rounded-2xl p-4 sm:p-5 shadow-xl border-2 border-slate-700 relative">
           <!-- Alavancas Superiores do Relógio -->
           <div class="grid grid-cols-2 gap-6 px-4 -mt-6 mb-3">
-            <div class="h-2.5 rounded-t-lg bg-gradient-to-r from-slate-200 to-white border border-slate-400 shadow-sm"></div>
-            <div class="h-2.5 rounded-t-lg bg-gradient-to-r from-slate-600 to-slate-700 border border-slate-500 shadow-sm transform translate-y-1"></div>
+            <div class="h-2.5 rounded-t-lg bg-gradient-to-r from-slate-100 to-white border border-slate-400 shadow-sm"></div>
+            <div class="h-2.5 rounded-t-lg bg-gradient-to-r from-[#C81E32] to-rose-700 border border-rose-500 shadow-sm transform translate-y-1"></div>
           </div>
 
           <!-- Visor LCD Duplo -->
@@ -862,9 +925,9 @@
           </div>
 
           <!-- Botões Físicos Decorativos Inferiores -->
-          <div class="flex items-center justify-center gap-4 mt-3 text-[10px] font-mono text-slate-400">
-            <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700">◄ TEMPO</span>
-            <span class="w-3 h-3 rounded-full bg-emerald-500/80 border border-emerald-300 shadow-xs"></span>
+          <div class="flex items-center justify-center gap-4 mt-3 text-[10px] font-mono text-slate-300">
+            <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700">◄ REFLEXÃO</span>
+            <span class="w-3 h-3 rounded-full bg-[#C81E32] border border-rose-300 shadow-2xs"></span>
             <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700">ACRÉSCIMO ►</span>
           </div>
         </div>
@@ -873,11 +936,12 @@
         <div>
           <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Predefinições Rápidas</label>
           <div class="flex flex-wrap gap-1.5">
-            <button type="button" onclick="applyClockPreset(60, 30, 'fischer')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-800 text-xs font-semibold text-slate-700 border border-slate-200 transition">60min + 30s</button>
-            <button type="button" onclick="applyClockPreset(25, 10, 'fischer')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-800 text-xs font-semibold text-slate-700 border border-slate-200 transition">25min + 10s</button>
-            <button type="button" onclick="applyClockPreset(10, 5, 'fischer')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-800 text-xs font-semibold text-slate-700 border border-slate-200 transition">10min + 5s</button>
-            <button type="button" onclick="applyClockPreset(5, 3, 'fischer')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-800 text-xs font-semibold text-slate-700 border border-slate-200 transition">5min + 3s</button>
-            <button type="button" onclick="applyClockPreset(5, 0, 'none')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-800 text-xs font-semibold text-slate-700 border border-slate-200 transition">5min KO (Sem acrésc.)</button>
+            <button type="button" onclick="applyClockPreset(90, 30, 'fischer')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-[#C81E32] text-xs font-semibold text-slate-700 border border-slate-200 transition">90m + 30s</button>
+            <button type="button" onclick="applyClockPreset(60, 30, 'fischer')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-[#C81E32] text-xs font-semibold text-slate-700 border border-slate-200 transition">60m + 30s</button>
+            <button type="button" onclick="applyClockPreset(25, 10, 'fischer')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-[#C81E32] text-xs font-semibold text-slate-700 border border-slate-200 transition">25m + 10s</button>
+            <button type="button" onclick="applyClockPreset(15, 10, 'fischer')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-[#C81E32] text-xs font-semibold text-slate-700 border border-slate-200 transition">15m + 10s</button>
+            <button type="button" onclick="applyClockPreset(5, 3, 'fischer')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-[#C81E32] text-xs font-semibold text-slate-700 border border-slate-200 transition">5m + 3s</button>
+            <button type="button" onclick="applyClockPreset(5, 0, 'none')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-[#C81E32] text-xs font-semibold text-slate-700 border border-slate-200 transition">5m KO</button>
           </div>
         </div>
 
@@ -886,17 +950,17 @@
           <!-- Tempo Principal de Reflexão -->
           <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold uppercase tracking-wider text-slate-700">Tempo de Reflexão</span>
+              <span class="text-xs font-bold uppercase tracking-wider text-[#0F1E32]">Tempo de Reflexão</span>
               <span class="text-[11px] font-mono text-slate-500">Horas / Min</span>
             </div>
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label class="block text-[10px] font-semibold text-slate-500 mb-1">Horas</label>
-                <input type="number" id="clock-hours" min="0" max="5" value="1" oninput="updateCustomClockPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-sm font-bold text-center bg-white focus:ring-2 focus:ring-emerald-500" />
+                <input type="number" id="clock-hours" min="0" max="5" value="1" oninput="updateCustomClockPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-sm font-bold text-center bg-white focus:ring-2 focus:ring-[#C81E32]" />
               </div>
               <div>
                 <label class="block text-[10px] font-semibold text-slate-500 mb-1">Minutos</label>
-                <input type="number" id="clock-minutes" min="0" max="180" value="0" oninput="updateCustomClockPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-sm font-bold text-center bg-white focus:ring-2 focus:ring-emerald-500" />
+                <input type="number" id="clock-minutes" min="0" max="180" value="0" oninput="updateCustomClockPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-sm font-bold text-center bg-white focus:ring-2 focus:ring-[#C81E32]" />
               </div>
             </div>
           </div>
@@ -904,22 +968,22 @@
           <!-- Acréscimo (Opcional) -->
           <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold uppercase tracking-wider text-slate-700">Acréscimo (Opcional)</span>
+              <span class="text-xs font-bold uppercase tracking-wider text-[#0F1E32]">Acréscimo (Opcional)</span>
               <span class="text-[11px] font-mono text-slate-500">Bônus / Lance</span>
             </div>
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label class="block text-[10px] font-semibold text-slate-500 mb-1">Modalidade</label>
-                <select id="clock-inc-mode" onchange="updateCustomClockPreview()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white focus:ring-2 focus:ring-emerald-500">
+                <select id="clock-inc-mode" onchange="updateCustomClockPreview()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white focus:ring-2 focus:ring-[#C81E32]">
                   <option value="none">Sem acréscimo</option>
                   <option value="fischer" selected>Fischer (+s)</option>
-                  <option value="bronstein">Bronstein</option>
-                  <option value="delay">Delay (Atraso)</option>
+                  <option value="bronstein">Bronstein Delay</option>
+                  <option value="delay">Simple Delay</option>
                 </select>
               </div>
               <div>
                 <label class="block text-[10px] font-semibold text-slate-500 mb-1">Segundos</label>
-                <input type="number" id="clock-inc-seconds" min="0" max="120" value="30" oninput="updateCustomClockPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-sm font-bold text-center bg-white focus:ring-2 focus:ring-emerald-500" />
+                <input type="number" id="clock-inc-seconds" min="0" max="120" value="30" oninput="updateCustomClockPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-sm font-bold text-center bg-white focus:ring-2 focus:ring-[#C81E32]" />
               </div>
             </div>
           </div>
@@ -929,7 +993,7 @@
       <!-- Rodapé do Modal -->
       <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-2.5">
         <button type="button" onclick="closeCustomClockModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 bg-white border border-slate-300 hover:bg-slate-100 transition">Cancelar</button>
-        <button type="button" onclick="saveCustomClockSettings()" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 transition shadow-sm flex items-center gap-2">
+        <button type="button" onclick="saveCustomClockSettings()" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#C81E32] hover:bg-[#A31627] transition shadow-sm flex items-center gap-2">
           <i data-lucide="check" class="w-4 h-4"></i>
           <span>Aplicar Ritmo no Relógio</span>
         </button>
@@ -938,7 +1002,7 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- JAVASCRIPT: LÓGICA DO TORNEIO, MOTOR FIDE, DESEMPATES E EXPORTAÇÃO    -->
+  <!-- JAVASCRIPT: FIREBASE SDK v11.6.1 + MOTOR DE ARBITRAGEM FIDE           -->
   <!-- ===================================================================== -->
   <script type="module">
     import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
@@ -965,12 +1029,11 @@
     // =========================================================================
     // 1. ESTADO GLOBAL E CONSTANTES FIDE
     // =========================================================================
-    const STORAGE_KEY = 'fide_arbiter_pro_v1';
-    const CLOUD_META_KEY = 'fide_arbiter_cloud_meta_v1';
+    const STORAGE_KEY = 'getorx_fide_tournament_v2';
+    const CLOUD_META_KEY = 'getorx_fide_cloud_meta_v2';
 
     let cloudState = {
       connected: false,
-      syncing: false,
       roomCode: '',
       arbiterPin: '',
       firebaseConfig: null,
@@ -985,33 +1048,45 @@
       { id: 'buchholz_cut1', code: 'BH-C1', name: 'Buchholz Cut 1 (Descarta pior oponente)', active: true },
       { id: 'buchholz', code: 'BH', name: 'Buchholz Total (Soma pts oponentes)', active: true },
       { id: 'sonneborn', code: 'SB', name: 'Sonneborn-Berger (Soma pts vencidos + ½ empatados)', active: true },
-      { id: 'direct', code: 'CD', name: 'Confronto Direto (Direct Encounter)', active: true },
-      { id: 'wins', code: 'VIT', name: 'Maior Número de Vitórias', active: true },
-      { id: 'blacks', code: 'PRT', name: 'Maior Número de Partidas com Pretas', active: false },
-      { id: 'tpr', code: 'TPR', name: 'Rating Performance (TPR FIDE)', active: false },
+      { id: 'direct', code: 'DE', name: 'Confronto Direto (Direct Encounter)', active: true },
+      { id: 'wins', code: 'WIN', name: 'Número de Vitórias (Wins)', active: true },
+      { id: 'blacks', code: 'BL', name: 'Jogos com Peças Pretas (Blacks)', active: false },
+      { id: 'tpr', code: 'TPR', name: 'Performance Rating (TPR FIDE)', active: false },
       { id: 'koya', code: 'KOYA', name: 'Sistema Koya (Pts contra ≥ 50%)', active: false }
+    ];
+
+    const STANDARD_TIME_CONTROLS = [
+      'Clássico (90m + 30s)',
+      'Clássico (60m + 30s)',
+      'Rápido (15m + 10s)',
+      'Rápido (10m + 5s)',
+      'Blitz (3m + 2s)',
+      'Blitz (5m + 0s)'
     ];
 
     let state = {
       config: {
-        name: 'Aberto Internacional de Xadrez',
-        location: 'Clube de Xadrez',
-        arbiter: 'AI Carlos Silva',
-        date: new Date().toISOString().split('T')[0],
-        timeControl: 'Clássico (90min + 30s)',
+        name: '',
+        location: '',
+        dateStart: '',
+        dateEnd: '',
+        arbiter: '',
+        hasExtraArbiters: false,
+        extraArbiters: '',
+        timeControl: 'Clássico (90m + 30s)',
         customClock: {
           hours: 1,
           minutes: 0,
           incMode: 'fischer',
           incSeconds: 30
         },
-        pairingSystem: 'swiss', // 'swiss' | 'roundrobin' | 'knockout'
+        pairingSystem: 'swiss',
         totalRounds: 5,
         baseYear: new Date().getFullYear(),
         tiebreakers: JSON.parse(JSON.stringify(ALL_TIEBREAKERS))
       },
       players: [],
-      rounds: [], // [{ roundNumber: 1, pairings: [{ id, board, whiteId, blackId, result, isBye, isForfeit }] }]
+      rounds: [], // [{ roundNumber, pairings: [...], inactiveIds: [...] }]
       selectedRoundView: 1,
       activeTab: 'config',
       arbiterPin: ''
@@ -1063,8 +1138,11 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && parsed.config) {
-            state = { ...state, ...parsed };
-            // Garante que todos os critérios de desempate existam
+            state = {
+              ...state,
+              ...parsed,
+              config: { ...state.config, ...parsed.config }
+            };
             if (!Array.isArray(state.config.tiebreakers) || state.config.tiebreakers.length === 0) {
               state.config.tiebreakers = JSON.parse(JSON.stringify(ALL_TIEBREAKERS));
             }
@@ -1087,7 +1165,7 @@
     }
 
     // =========================================================================
-    // 2B. MOTOR DE SINCRONIZAÇÃO ONLINE (FIREBASE FIRESTORE + AUTH)
+    // 3. SINCRONIZAÇÃO ONLINE (FIREBASE FIRESTORE + AUTH v11.6.1)
     // =========================================================================
     function sanitizeRoomCode(code) {
       return (code || '')
@@ -1101,12 +1179,12 @@
     function generateRandomRoomCode() {
       const year = new Date().getFullYear();
       const rand = Math.random().toString(36).substring(2, 6).toUpperCase();
-      document.getElementById('cloud-room-code').value = `FIDE-${year}-${rand}`;
+      document.getElementById('cloud-room-code').value = `GETORX-${year}-${rand}`;
     }
 
     function getFirestoreTournamentDocRef(db, roomCode) {
       const { doc } = window.FirebaseSDK;
-      const appId = typeof __app_id !== 'undefined' && __app_id ? __app_id : 'fide-arbiter-pro';
+      const appId = typeof __app_id !== 'undefined' && __app_id ? __app_id : 'getorx-fide-manager';
       return doc(db, 'artifacts', appId, 'public', 'data', 'tournaments', roomCode);
     }
 
@@ -1169,13 +1247,13 @@
       const rawCfg = document.getElementById('firebase-config-input').value;
 
       if (!roomCode) {
-        showToast('Informe um Código de Sala válido (ex: ABERTO-2026).', 'error');
+        showToast('Informe um Código de Sala válido (ex: GETORX-2026).', 'error');
         return;
       }
 
       const parsedCfg = parseFirebaseConfigInput(rawCfg);
       if (!parsedCfg || !parsedCfg.apiKey || !parsedCfg.projectId) {
-        showToast('Objeto firebaseConfig inválido. Verifique os campos apiKey e projectId.', 'error');
+        showToast('Objeto firebaseConfig inválido. Verifique apiKey e projectId.', 'error');
         return;
       }
 
@@ -1194,15 +1272,10 @@
 
         let app;
         const existingApps = getApps();
-        const namedApp = existingApps.find(a => a.name === 'fide-cloud-app');
-        if (namedApp) {
-          app = namedApp;
-        } else {
-          app = initializeApp(firebaseConfig, 'fide-cloud-app');
-        }
+        const namedApp = existingApps.find(a => a.name === 'getorx-cloud-app');
+        app = namedApp || initializeApp(firebaseConfig, 'getorx-cloud-app');
 
         const auth = getAuth(app);
-        // REGRA 3: Autenticar obrigatoriamente antes de qualquer operação no Firestore
         if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
           await signInWithCustomToken(auth, __initial_auth_token);
         } else {
@@ -1228,11 +1301,10 @@
         }
 
         const docRef = getFirestoreTournamentDocRef(db, roomCode);
-
         const snap = await getDoc(docRef);
+
         if (snap.exists()) {
-          const remoteData = snap.data();
-          applyRemoteTournamentData(remoteData);
+          applyRemoteTournamentData(snap.data());
         } else if (!cloudState.viewerMode) {
           await setDoc(docRef, {
             config: state.config,
@@ -1246,8 +1318,7 @@
 
         cloudState.unsubscribe = onSnapshot(docRef, (docSnap) => {
           if (!docSnap.exists()) return;
-          const data = docSnap.data();
-          applyRemoteTournamentData(data);
+          applyRemoteTournamentData(docSnap.data());
         }, (err) => {
           console.error('Erro no listener Firestore:', err);
           showToast('Erro de permissão ou conexão com o Firestore.', 'error');
@@ -1279,15 +1350,9 @@
       if (!data) return;
       cloudState.isRemoteUpdate = true;
       try {
-        if (data.config) {
-          state.config = { ...state.config, ...data.config };
-        }
-        if (Array.isArray(data.players)) {
-          state.players = data.players;
-        }
-        if (Array.isArray(data.rounds)) {
-          state.rounds = data.rounds;
-        }
+        if (data.config) state.config = { ...state.config, ...data.config };
+        if (Array.isArray(data.players)) state.players = data.players;
+        if (Array.isArray(data.rounds)) state.rounds = data.rounds;
         if (data.arbiterPin !== undefined) {
           state.arbiterPin = data.arbiterPin;
           if (!cloudState.arbiterPin) cloudState.arbiterPin = data.arbiterPin;
@@ -1382,7 +1447,7 @@
       } else {
         dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0';
         label.textContent = 'Modo Local';
-        badge.textContent = 'Configurar Nuvem';
+        badge.textContent = 'Sincronizar Nuvem';
         if (saveText) saveText.textContent = 'Alterações salvas automaticamente no navegador';
 
         modalDot.className = 'w-3 h-3 rounded-full bg-slate-400 shrink-0';
@@ -1442,11 +1507,8 @@
       }
 
       document.querySelectorAll('[data-arbiter-only]').forEach(el => {
-        if (isViewer) {
-          el.classList.add('hidden');
-        } else {
-          el.classList.remove('hidden');
-        }
+        if (isViewer) el.classList.add('hidden');
+        else el.classList.remove('hidden');
       });
 
       document.querySelectorAll('#tab-config input, #tab-config select, #tab-config button').forEach(el => {
@@ -1493,13 +1555,13 @@
     }
 
     // =========================================================================
-    // 3. UI HELPERS: TOASTS, MODAIS E NAVEGAÇÃO POR ABAS
+    // 4. UI HELPERS: TOASTS, MODAIS E NAVEGAÇÃO POR ABAS
     // =========================================================================
     function showToast(message, type = 'success') {
       const container = document.getElementById('toast-container');
       const colors = {
-        success: 'bg-slate-900 border-emerald-500 text-white',
-        error: 'bg-red-950 border-red-500 text-white',
+        success: 'bg-[#0F1E32] border-emerald-500 text-white',
+        error: 'bg-red-950 border-[#C81E32] text-white',
         warning: 'bg-amber-950 border-amber-500 text-white',
         info: 'bg-slate-800 border-sky-400 text-white'
       };
@@ -1561,11 +1623,11 @@
       if (activeSec) activeSec.classList.remove('hidden');
 
       document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.className = 'tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition whitespace-nowrap text-slate-300 hover:text-white hover:bg-slate-800/70';
+        btn.className = 'tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition whitespace-nowrap text-slate-300 hover:text-white hover:bg-[#182C47]';
       });
       const activeBtn = document.getElementById(`tab-btn-${tabName}`);
       if (activeBtn) {
-        activeBtn.className = 'tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition whitespace-nowrap bg-emerald-600 text-white shadow-sm';
+        activeBtn.className = 'tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition whitespace-nowrap bg-[#C81E32] text-white shadow-sm';
       }
 
       if (tabName === 'standings') {
@@ -1577,27 +1639,37 @@
     }
 
     // =========================================================================
-    // 4. CONFIGURAÇÕES DO TORNEIO E CRITÉRIOS DE DESEMPATE
+    // 5. ABA 1: CONFIGURAÇÃO DO TORNEIO, RELÓGIO E DESEMPATES
     // =========================================================================
     const PAIRING_SYSTEM_DESCRIPTIONS = {
-      swiss: 'Padrão oficial FIDE Dutch: ordenação por grupos de pontuação, alternância de cores e prevenção de repetição.',
-      accelerated_swiss: 'Sistema Suíço Acelerado (FIDE C.04.5): metade superior recebe pontos virtuais iniciais nas primeiras rodadas para acelerar confrontos de topo.',
-      team_swiss: 'Sistema Suíço por Equipes: emparceiramento estruturado por equipes/clubes, evitando confrontos internos entre membros do mesmo time.',
-      roundrobin: 'Round-Robin (Tabela de Berger): todos jogam contra todos uma vez. Rodadas calculadas automaticamente (N-1).',
-      double_roundrobin: 'Double Round-Robin: todos jogam contra todos em turno e returno com inversão de cores. Rodadas automáticas (2 × (N-1)).',
-      knockout: 'Eliminatória Simples: confronto direto mata-mata onde o perdedor é eliminado a cada rodada.'
+      swiss: 'FIDE Dutch Swiss System: ordenação por grupos de pontuação, alternância prioritária de cores e prevenção de confrontos repetidos.',
+      accelerated_swiss: 'Sistema Suíço Acelerado (FIDE C.04.5): a metade superior (por rating) recebe pontuação virtual inicial nas primeiras rodadas para acelerar confrontos de topo.',
+      team_swiss: 'Sistema Suíço por Equipes: identifica a equipe do jogador (no campo Equipe ou entre [colchetes] / antes de hífen) e evita confrontos internos.',
+      roundrobin: 'Round-Robin (Tabela de Berger): todos enfrentam todos em turno único. Número de rodadas calculado automaticamente (N-1).',
+      double_roundrobin: 'Double Round-Robin: todos enfrentam todos em turno e returno com inversão de cores. Rodadas calculadas automaticamente (2 × (N-1)).',
+      knockout: 'Eliminatória Simples (Mata-Mata): confronto direto onde o perdedor é eliminado a cada rodada.'
     };
 
     function syncConfigToForm() {
       const cfg = state.config;
       document.getElementById('cfg-name').value = cfg.name || '';
       document.getElementById('cfg-location').value = cfg.location || '';
+      document.getElementById('cfg-date-start').value = cfg.dateStart || '';
+      document.getElementById('cfg-date-end').value = cfg.dateEnd || '';
       document.getElementById('cfg-arbiter').value = cfg.arbiter || '';
-      document.getElementById('cfg-date').value = cfg.date || '';
+
+      const hasExtraCheckbox = document.getElementById('cfg-has-extra-arbiters');
+      const extraContainer = document.getElementById('extra-arbiters-container');
+      const extraInput = document.getElementById('cfg-extra-arbiters');
+      if (hasExtraCheckbox && extraContainer && extraInput) {
+        hasExtraCheckbox.checked = Boolean(cfg.hasExtraArbiters);
+        extraInput.value = cfg.extraArbiters || '';
+        if (cfg.hasExtraArbiters) extraContainer.classList.remove('hidden');
+        else extraContainer.classList.add('hidden');
+      }
 
       const tcSelect = document.getElementById('cfg-timecontrol');
-      const standardPresets = ['Clássico (90min + 30s)', 'Rápido (15min + 10s)', 'Blitz (3min + 2s)'];
-      if (standardPresets.includes(cfg.timeControl)) {
+      if (STANDARD_TIME_CONTROLS.includes(cfg.timeControl)) {
         tcSelect.value = cfg.timeControl;
       } else {
         tcSelect.value = 'Personalizado';
@@ -1608,10 +1680,33 @@
       document.getElementById('cfg-baseyear').value = cfg.baseYear || new Date().getFullYear();
 
       const sysSelect = document.getElementById('cfg-pairing-system');
-      if (sysSelect) {
-        sysSelect.value = cfg.pairingSystem || 'swiss';
-      }
+      if (sysSelect) sysSelect.value = cfg.pairingSystem || 'swiss';
       updateRoundsInputState();
+    }
+
+    function toggleExtraArbitersField() {
+      if (cloudState.viewerMode) return;
+      const checked = document.getElementById('cfg-has-extra-arbiters').checked;
+      const container = document.getElementById('extra-arbiters-container');
+      state.config.hasExtraArbiters = checked;
+
+      if (checked) {
+        container.classList.remove('hidden');
+        document.getElementById('cfg-extra-arbiters').focus();
+      } else {
+        container.classList.add('hidden');
+      }
+
+      saveState();
+      updateHeaderSummary();
+    }
+
+    function getParsedExtraArbitersList() {
+      if (!state.config.hasExtraArbiters || !state.config.extraArbiters) return [];
+      return state.config.extraArbiters
+        .split(';')
+        .map(s => s.trim())
+        .filter(Boolean);
     }
 
     function handleTimeControlChange() {
@@ -1662,9 +1757,7 @@
       const modal = document.getElementById('custom-clock-modal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
-      // Se o usuário cancelou sem ter um ritmo personalizado salvo antes, restaura o select
-      const standardPresets = ['Clássico (90min + 30s)', 'Rápido (15min + 10s)', 'Blitz (3min + 2s)'];
-      if (standardPresets.includes(state.config.timeControl)) {
+      if (STANDARD_TIME_CONTROLS.includes(state.config.timeControl)) {
         document.getElementById('cfg-timecontrol').value = state.config.timeControl;
         updateCustomTimeControlUI();
       }
@@ -1696,7 +1789,7 @@
 
       const lcdTime = `${String(dispHours).padStart(2, '0')}:${String(dispMins).padStart(2, '0')}:00`;
 
-      // Classificação FIDE estimada (Tempo base + 60 lances * acréscimo)
+      // Classificação FIDE (Tempo base + 60 lances * acréscimo)
       const totalFideSeconds = (effectiveTotalMin * 60) + (60 * incSeconds);
       let fidePace = 'CLÁSSICO';
       let fidePaceTitle = 'Clássico';
@@ -1712,7 +1805,7 @@
         none: 'Sem acréscimo',
         fischer: `+ ${incSeconds}s Fischer`,
         bronstein: `+ ${incSeconds}s Bronstein`,
-        delay: `+ ${incSeconds}s Delay`
+        delay: `+ ${incSeconds}s Simple Delay`
       };
 
       const shortInc = incMode === 'none'
@@ -1721,7 +1814,7 @@
           ? `+ ${incSeconds}s`
           : `+ ${incSeconds}s ${incMode === 'bronstein' ? 'Bronstein' : 'Delay'}`;
 
-      const label = `${fidePaceTitle} (${effectiveTotalMin}min ${shortInc})`;
+      const label = `${fidePaceTitle} (${effectiveTotalMin}m ${shortInc})`;
 
       return {
         hours: dispHours,
@@ -1748,11 +1841,6 @@
     function saveCustomClockSettings() {
       if (cloudState.viewerMode) return;
       const info = getCustomClockComputedInfo();
-      if (info.effectiveTotalMin === 0 && info.incSeconds === 0) {
-        showToast('Defina pelo menos 1 minuto de reflexão.', 'warning');
-        return;
-      }
-
       state.config.customClock = {
         hours: info.hours,
         minutes: info.minutes,
@@ -1760,35 +1848,34 @@
         incSeconds: info.incSeconds
       };
       state.config.timeControl = info.label;
-
       document.getElementById('cfg-timecontrol').value = 'Personalizado';
       updateCustomTimeControlUI();
       saveState();
       updateHeaderSummary();
-
-      const modal = document.getElementById('custom-clock-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-      showToast(`Ritmo personalizado aplicado: ${info.label}`);
+      closeCustomClockModal();
+      showToast(`Ritmo personalizado configurado: ${info.label}`);
     }
 
     function saveConfigFromForm() {
       if (cloudState.viewerMode) return;
-      state.config.name = document.getElementById('cfg-name').value.trim() || 'Torneio de Xadrez';
-      state.config.location = document.getElementById('cfg-location').value.trim();
-      state.config.arbiter = document.getElementById('cfg-arbiter').value.trim();
-      state.config.date = document.getElementById('cfg-date').value;
+      state.config.name = document.getElementById('cfg-name').value;
+      state.config.location = document.getElementById('cfg-location').value;
+      state.config.dateStart = document.getElementById('cfg-date-start').value;
+      state.config.dateEnd = document.getElementById('cfg-date-end').value;
+      state.config.arbiter = document.getElementById('cfg-arbiter').value;
+      state.config.hasExtraArbiters = document.getElementById('cfg-has-extra-arbiters').checked;
+      state.config.extraArbiters = document.getElementById('cfg-extra-arbiters').value;
+
       const tcVal = document.getElementById('cfg-timecontrol').value;
       if (tcVal !== 'Personalizado') {
         state.config.timeControl = tcVal;
       }
+
       state.config.totalRounds = Math.max(1, Math.min(25, parseInt(document.getElementById('cfg-rounds').value, 10) || 5));
       state.config.baseYear = parseInt(document.getElementById('cfg-baseyear').value, 10) || new Date().getFullYear();
 
       const sysSelect = document.getElementById('cfg-pairing-system');
-      if (sysSelect) {
-        state.config.pairingSystem = sysSelect.value;
-      }
+      if (sysSelect) state.config.pairingSystem = sysSelect.value;
 
       updateRoundsInputState();
       saveState();
@@ -1860,9 +1947,20 @@
       showToast(`Sugestão FIDE aplicada: ${suggested} rodadas para ${n} jogadores.`);
     }
 
+    function formatEventDatesText(cfg) {
+      const dStart = cfg.dateStart ? cfg.dateStart.split('-').reverse().join('/') : '';
+      const dEnd = cfg.dateEnd ? cfg.dateEnd.split('-').reverse().join('/') : '';
+      if (dStart && dEnd && dStart !== dEnd) return `${dStart} a ${dEnd}`;
+      if (dStart) return dStart;
+      if (dEnd) return dEnd;
+      return '';
+    }
+
     function updateHeaderSummary() {
       const cfg = state.config;
-      document.getElementById('header-tournament-name').textContent = cfg.name;
+      const displayName = (cfg.name || '').trim() || 'Novo Torneio de Xadrez FIDE';
+      document.getElementById('header-tournament-name').textContent = displayName;
+
       const sysLabels = {
         swiss: 'FIDE Dutch Swiss System',
         accelerated_swiss: 'Sistema Suíço Acelerado',
@@ -1873,11 +1971,17 @@
       };
       document.getElementById('header-system-badge').textContent = sysLabels[cfg.pairingSystem] || 'FIDE Dutch Swiss System';
 
-      const dateFormatted = cfg.date ? cfg.date.split('-').reverse().join('/') : '';
+      const dateFormatted = formatEventDatesText(cfg);
+      const extraArbiters = getParsedExtraArbitersList();
+      const extraArbiterBadge = extraArbiters.length > 0
+        ? `<span>•</span><span>👥 Equipe: ${escapeHTML(extraArbiters.join('; '))}</span>`
+        : '';
+
       document.getElementById('header-tournament-meta').innerHTML = `
-        <span>📍 ${escapeHTML(cfg.location || 'Local não definido')}</span>
+        <span>📍 ${escapeHTML((cfg.location || '').trim() || 'Local a definir')}</span>
         <span>•</span>
-        <span>⚖️ Árbitro: ${escapeHTML(cfg.arbiter || 'Não definido')}</span>
+        <span>⚖️ Árbitro Principal: ${escapeHTML((cfg.arbiter || '').trim() || 'Não informado')}</span>
+        ${extraArbiterBadge}
         ${dateFormatted ? `<span>•</span><span>📅 ${dateFormatted}</span>` : ''}
         <span>•</span>
         <span>⏱️ ${escapeHTML(cfg.timeControl)}</span>
@@ -1893,8 +1997,8 @@
       container.innerHTML = state.config.tiebreakers.map((tb, idx) => `
         <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${tb.active ? 'bg-white border-slate-200 shadow-2xs' : 'bg-slate-50 border-slate-200/60 opacity-60'} transition">
           <div class="flex items-center gap-2.5 min-w-0">
-            <input type="checkbox" ${tb.active ? 'checked' : ''} ${cloudState.viewerMode ? 'disabled' : ''} onchange="toggleTiebreaker(${idx})" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
-            <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[11px] font-bold shrink-0">${tb.code}</span>
+            <input type="checkbox" ${tb.active ? 'checked' : ''} ${cloudState.viewerMode ? 'disabled' : ''} onchange="toggleTiebreaker(${idx})" class="w-4 h-4 rounded text-[#C81E32] focus:ring-[#C81E32] cursor-pointer" />
+            <span class="px-2 py-0.5 rounded bg-slate-100 text-[#0F1E32] font-mono text-[11px] font-bold shrink-0">${tb.code}</span>
             <span class="text-xs font-semibold text-slate-800 truncate">${escapeHTML(tb.name)}</span>
           </div>
           ${cloudState.viewerMode ? '' : `
@@ -1938,12 +2042,12 @@
     }
 
     // =========================================================================
-    // 5. GESTÃO DE JOGADORES (INDIVIDUAL, EM MASSA E CATEGORIAS FIDE)
+    // 6. ABA 2: JOGADORES & INSCRIÇÕES (INDIVIDUAL, MASSA E STATUS TRIPLO)
     // =========================================================================
     function calculateFideCategory(birthDateStr) {
-      if (!birthDateStr) return 'Adulto';
+      if (!birthDateStr) return 'Absoluto';
       const year = parseInt(birthDateStr.split('-')[0], 10);
-      if (isNaN(year) || year < 1900) return 'Adulto';
+      if (isNaN(year) || year < 1900) return 'Absoluto';
       const baseYear = state.config.baseYear || new Date().getFullYear();
       const age = baseYear - year;
 
@@ -1956,7 +2060,7 @@
       if (age <= 20) return 'Sub-20';
       if (age >= 65) return 'Sênior 65+';
       if (age >= 50) return 'Sênior 50+';
-      return 'Adulto';
+      return 'Absoluto';
     }
 
     function openPlayerModal(playerId = null) {
@@ -1975,9 +2079,10 @@
           document.getElementById('player-rating').value = p.rating || '';
           document.getElementById('player-gender').value = p.gender || '';
           document.getElementById('player-birthdate').value = p.birthDate || '';
+          document.getElementById('player-team').value = p.team || '';
         }
       } else {
-        title.textContent = 'Cadastrar Novo Jogador';
+        title.textContent = 'Adicionar Jogador';
       }
 
       updateModalCategoryPreview();
@@ -1994,7 +2099,7 @@
 
     function updateModalCategoryPreview() {
       const bdate = document.getElementById('player-birthdate').value;
-      document.getElementById('player-category-preview').textContent = bdate ? calculateFideCategory(bdate) : 'Adulto / Não inf.';
+      document.getElementById('player-category-preview').textContent = bdate ? calculateFideCategory(bdate) : 'Absoluto';
     }
 
     function savePlayerFromModal(e) {
@@ -2006,16 +2111,17 @@
       const rating = Math.max(0, parseInt(document.getElementById('player-rating').value, 10) || 0);
       const gender = document.getElementById('player-gender').value;
       const birthDate = document.getElementById('player-birthdate').value;
+      const team = document.getElementById('player-team').value.trim();
 
       if (!name) {
-        showToast('O nome do jogador é obrigatório.', 'error');
+        showToast('O nome completo do jogador é obrigatório.', 'error');
         return;
       }
 
       if (editId) {
         const idx = state.players.findIndex(p => p.id === editId);
         if (idx !== -1) {
-          state.players[idx] = { ...state.players[idx], name, rating, gender, birthDate };
+          state.players[idx] = { ...state.players[idx], name, rating, gender, birthDate, team };
           showToast(`Jogador "${name}" atualizado.`);
         }
       } else {
@@ -2025,6 +2131,7 @@
           rating,
           gender,
           birthDate,
+          team,
           status: 'active',
           active: true
         });
@@ -2041,7 +2148,7 @@
     function deletePlayerPrompt(playerId) {
       if (cloudState.viewerMode) return;
       if (state.rounds.length > 0) {
-        showToast('Não é possível remover jogadores após o início das rodadas. Exclua as rodadas primeiro ou desative o jogador.', 'warning');
+        showToast('Não é possível remover jogadores após o início das rodadas. Exclua as rodadas primeiro ou altere o status para Inativo.', 'warning');
         return;
       }
       const p = state.players.find(item => item.id === playerId);
@@ -2079,25 +2186,14 @@
 
       const labels = {
         active: `${p.name}: Ativo (Presente) — entrará no próximo emparceiramento.`,
-        bye: `${p.name}: Bye — receberá folga pontuada (+1.0 pt) na próxima rodada.`,
-        inactive: `${p.name}: Inativo (Ausente) — ficará fora do emparceiramento sem pontuar.`
+        bye: `${p.name}: Bye (Solicitado) — não joga a próxima rodada e recebe 1.0 ponto.`,
+        inactive: `${p.name}: Inativo (Ausente) — ficará fora da próxima rodada com 0 ponto.`
       };
       showToast(labels[newStatus] || labels.active, newStatus === 'inactive' ? 'warning' : 'info');
     }
 
-    function cyclePlayerStatus(playerId) {
-      if (cloudState.viewerMode) return;
-      const p = state.players.find(item => item.id === playerId);
-      if (!p) return;
-      const order = ['active', 'bye', 'inactive'];
-      const current = getPlayerStatus(p);
-      const next = order[(order.indexOf(current) + 1) % order.length];
-      setPlayerStatus(playerId, next);
-    }
-
     function clearAllPlayersPrompt() {
-      if (cloudState.viewerMode) return;
-      if (state.players.length === 0) return;
+      if (cloudState.viewerMode || state.players.length === 0) return;
       showConfirm(
         'Limpar Todos os Jogadores',
         'Tem certeza que deseja excluir todos os jogadores cadastrados e zerar as rodadas?',
@@ -2120,7 +2216,6 @@
       const emptyState = document.getElementById('players-empty-state');
       const search = (document.getElementById('player-search').value || '').toLowerCase().trim();
 
-      // Ordenação padrão FIDE: Rating decrescente, depois ordem alfabética
       const sorted = [...state.players].sort((a, b) => {
         if ((b.rating || 0) !== (a.rating || 0)) return (b.rating || 0) - (a.rating || 0);
         return a.name.localeCompare(b.name, 'pt-BR');
@@ -2129,12 +2224,19 @@
       const filtered = sorted.filter(p => {
         if (!search) return true;
         const cat = calculateFideCategory(p.birthDate).toLowerCase();
+        const team = (p.team || '').toLowerCase();
         return p.name.toLowerCase().includes(search) ||
+               team.includes(search) ||
                String(p.rating || '').includes(search) ||
                cat.includes(search);
       });
 
-      document.getElementById('players-summary-text').textContent = `${state.players.length} jogador(es) cadastrado(s)`;
+      const activeCount = state.players.filter(p => getPlayerStatus(p) === 'active').length;
+      const byeCount = state.players.filter(p => getPlayerStatus(p) === 'bye').length;
+      const inactiveCount = state.players.filter(p => getPlayerStatus(p) === 'inactive').length;
+
+      document.getElementById('players-summary-text').textContent =
+        `${state.players.length} inscrito(s) • ${activeCount} Ativo(s), ${byeCount} Bye, ${inactiveCount} Inativo(s)`;
 
       if (filtered.length === 0) {
         tbody.innerHTML = '';
@@ -2143,12 +2245,13 @@
       }
 
       emptyState.classList.add('hidden');
-      tbody.innerHTML = filtered.map((p, idx) => {
+      tbody.innerHTML = filtered.map(p => {
         const seedNumber = sorted.findIndex(item => item.id === p.id) + 1;
         const cat = calculateFideCategory(p.birthDate);
         const status = getPlayerStatus(p);
         const isInactive = status === 'inactive';
         const bdateFormatted = p.birthDate ? p.birthDate.split('-').reverse().join('/') : '—';
+        const teamDisplay = resolvePlayerTeam(p);
 
         const statusOptions = [
           { val: 'active', label: 'Ativo', activeClass: 'bg-emerald-600 text-white shadow-2xs' },
@@ -2163,7 +2266,7 @@
                 type="button"
                 onclick="setPlayerStatus('${p.id}', '${opt.val}')"
                 ${cloudState.viewerMode ? 'disabled' : ''}
-                class="px-2 py-1 rounded-lg text-[11px] font-bold transition ${status === opt.val ? opt.activeClass : 'text-slate-500 hover:text-slate-800'}"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${status === opt.val ? opt.activeClass : 'text-slate-500 hover:text-slate-800'}"
               >
                 ${opt.label}
               </button>
@@ -2172,14 +2275,17 @@
         `;
 
         return `
-          <tr class="hover:bg-slate-50 transition ${isInactive ? 'opacity-55 bg-slate-50' : ''}">
+          <tr class="hover:bg-slate-50 transition ${isInactive ? 'opacity-60 bg-slate-50/70' : ''}">
             <td class="py-3 px-4 text-center font-mono text-xs font-bold text-slate-500">${seedNumber}</td>
-            <td class="py-3 px-4 font-bold text-slate-900">${escapeHTML(p.name)}</td>
-            <td class="py-3 px-4 text-right font-mono text-xs font-semibold text-slate-700">${p.rating > 0 ? p.rating : '<span class="text-slate-400">Unr</span>'}</td>
+            <td class="py-3 px-4">
+              <div class="font-bold text-[#0F1E32]">${escapeHTML(p.name)}</div>
+              ${teamDisplay ? `<div class="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5"><i data-lucide="shield" class="w-3 h-3 text-slate-400"></i> ${escapeHTML(teamDisplay)}</div>` : ''}
+            </td>
+            <td class="py-3 px-4 text-right font-mono text-xs font-semibold text-slate-700">${p.rating > 0 ? p.rating : '<span class="text-slate-400">S/R</span>'}</td>
             <td class="py-3 px-4 text-center text-xs font-semibold text-slate-600">${p.gender || '—'}</td>
             <td class="py-3 px-4 text-xs text-slate-600">
               <span>${bdateFormatted}</span>
-              <span class="ml-1.5 px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">${cat}</span>
+              <span class="ml-1.5 px-2 py-0.5 rounded bg-slate-100 text-[#0F1E32] font-semibold">${cat}</span>
             </td>
             <td class="py-3 px-4 text-center">
               ${statusControlHTML}
@@ -2187,10 +2293,10 @@
             <td class="py-3 px-4 text-right">
               ${cloudState.viewerMode ? '<span class="text-xs text-slate-400">—</span>' : `
                 <div class="inline-flex items-center gap-1">
-                  <button onclick="openPlayerModal('${p.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 transition" title="Editar jogador">
+                  <button onclick="openPlayerModal('${p.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-[#0F1E32] hover:bg-slate-100 transition" title="Editar jogador">
                     <i data-lucide="pencil" class="w-4 h-4"></i>
                   </button>
-                  <button onclick="deletePlayerPrompt('${p.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 transition" title="Excluir jogador">
+                  <button onclick="deletePlayerPrompt('${p.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-[#C81E32] hover:bg-rose-50 transition" title="Excluir jogador">
                     <i data-lucide="trash-2" class="w-4 h-4"></i>
                   </button>
                 </div>
@@ -2203,7 +2309,7 @@
     }
 
     // =========================================================================
-    // 6. IMPORTAÇÃO EM MASSA E DADOS DE EXEMPLO
+    // 7. IMPORTAÇÃO EM MASSA E DADOS DE EXEMPLO
     // =========================================================================
     function openBulkModal() {
       if (cloudState.viewerMode) return;
@@ -2222,12 +2328,12 @@
     }
 
     function downloadSampleCSVTemplate() {
-      const csv = '\uFEFFNome;Rating;Genero;DataNascimento\r\nGM Rafael Leitao;2590;M;1979-12-28\r\nWIM Juliana Terao;2280;F;1991-07-11\r\nLucas Almeida;1850;M;2008-04-15\r\nMariana Souza;1620;F;2012-09-03\r\n';
+      const csv = '\uFEFFNome;Rating;Genero;DataNascimento;Equipe\r\nGM Rafael Leitao;2590;M;1979-12-28;Clube Sao Paulo\r\nWIM Juliana Terao;2280;F;1991-07-11;Clube Campinas\r\nLucas Almeida;1850;M;2008-04-15;Equipe Minas\r\nMariana Souza;1620;F;2012-09-03;Academia Xadrez\r\n';
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'modelo_importacao_jogadores_fide.csv';
+      a.download = 'modelo_importacao_getorx_fide.csv';
       a.click();
       URL.revokeObjectURL(url);
     }
@@ -2287,14 +2393,14 @@
         const cols = line.split(sep).map(c => c.replace(/^"|"$/g, '').trim());
         if (!cols[0]) return;
 
-        // Ignorar cabeçalho
         if (idx === 0 && /^(nome|name|jogador)/i.test(cols[0])) return;
 
         const name = cols[0];
         const rating = Math.max(0, parseInt(cols[1], 10) || 0);
         let gender = (cols[2] || '').toUpperCase();
-        if (gender !== 'M' && gender !== 'F') gender = '';
+        if (gender !== 'M' && gender !== 'F' && gender !== 'O') gender = '';
         const birthDate = normalizeDateString(cols[3] || '');
+        const team = (cols[4] || '').trim();
 
         state.players.push({
           id: 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7) + idx,
@@ -2302,6 +2408,7 @@
           rating,
           gender,
           birthDate,
+          team,
           status: 'active',
           active: true
         });
@@ -2324,18 +2431,18 @@
     function loadSamplePlayers() {
       if (cloudState.viewerMode) return;
       const samples = [
-        { name: 'GM Henrique Mecking', rating: 2545, gender: 'M', birthDate: '1952-01-23' },
-        { name: 'GM Alexander Fier', rating: 2575, gender: 'M', birthDate: '1988-03-11' },
-        { name: 'IM Renato Quintiliano', rating: 2490, gender: 'M', birthDate: '1992-10-04' },
-        { name: 'WIM Kathiê Librelato', rating: 2240, gender: 'F', birthDate: '1998-06-15' },
-        { name: 'FM Nathan Filgueiras', rating: 2360, gender: 'M', birthDate: '2001-08-22' },
-        { name: 'WFM Julia Alboredo', rating: 2210, gender: 'F', birthDate: '1997-01-12' },
-        { name: 'Carlos Eduardo Mendes', rating: 2085, gender: 'M', birthDate: '1985-05-19' },
-        { name: 'Beatriz Oliveira Santos', rating: 1940, gender: 'F', birthDate: '2007-11-30' },
-        { name: 'Gabriel Rocha Lima', rating: 1870, gender: 'M', birthDate: '2011-04-08' },
-        { name: 'Sofia Martins Costa', rating: 1795, gender: 'F', birthDate: '2013-09-14' },
-        { name: 'João Pedro Ferreira', rating: 1680, gender: 'M', birthDate: '2015-02-27' },
-        { name: 'Antônio Silva Nogueira', rating: 1990, gender: 'M', birthDate: '1968-07-03' }
+        { name: 'GM Henrique Mecking', rating: 2545, gender: 'M', birthDate: '1952-01-23', team: 'Clube São Paulo' },
+        { name: 'GM Alexander Fier', rating: 2575, gender: 'M', birthDate: '1988-03-11', team: 'Clube Curitiba' },
+        { name: 'IM Renato Quintiliano', rating: 2490, gender: 'M', birthDate: '1992-10-04', team: 'Clube São Paulo' },
+        { name: 'WIM Kathiê Librelato', rating: 2240, gender: 'F', birthDate: '1998-06-15', team: 'Clube Florianópolis' },
+        { name: 'FM Nathan Filgueiras', rating: 2360, gender: 'M', birthDate: '2001-08-22', team: 'Clube Belo Horizonte' },
+        { name: 'WFM Julia Alboredo', rating: 2210, gender: 'F', birthDate: '1997-01-12', team: 'Clube Campinas' },
+        { name: 'Carlos Eduardo Mendes', rating: 2085, gender: 'M', birthDate: '1985-05-19', team: 'Clube Belo Horizonte' },
+        { name: 'Beatriz Oliveira Santos', rating: 1940, gender: 'F', birthDate: '2009-11-30', team: 'Academia GeTorX' },
+        { name: 'Gabriel Rocha Lima', rating: 1870, gender: 'M', birthDate: '2012-04-08', team: 'Academia GeTorX' },
+        { name: 'Sofia Martins Costa', rating: 1795, gender: 'F', birthDate: '2014-09-14', team: 'Clube Curitiba' },
+        { name: 'João Pedro Ferreira', rating: 1680, gender: 'M', birthDate: '2016-02-27', team: 'Clube Campinas' },
+        { name: 'Antônio Silva Nogueira', rating: 1990, gender: 'M', birthDate: '1968-07-03', team: 'Clube Florianópolis' }
       ];
 
       samples.forEach((s, idx) => {
@@ -2345,6 +2452,7 @@
           rating: s.rating,
           gender: s.gender,
           birthDate: s.birthDate,
+          team: s.team,
           status: 'active',
           active: true
         });
@@ -2358,13 +2466,22 @@
     }
 
     // =========================================================================
-    // 7. MOTOR DE CLASSIFICAÇÃO E CRITÉRIOS DE DESEMPATE FIDE
+    // 8. MOTOR DE CLASSIFICAÇÃO E CRITÉRIOS DE DESEMPATE FIDE
     // =========================================================================
+    function resolvePlayerTeam(player) {
+      if (!player) return '';
+      if (player.team && player.team.trim()) return player.team.trim();
+      const bracketMatch = player.name.match(/[\[(]([^\])]+)[\])]/);
+      if (bracketMatch) return bracketMatch[1].trim();
+      const dashParts = player.name.split(' - ');
+      if (dashParts.length > 1) return dashParts[0].trim();
+      return '';
+    }
+
     function computeStandings(uptoRound = state.rounds.length) {
       const playersMap = {};
       const statsMap = {};
 
-      // Ordenação inicial por rating (Seed FIDE)
       const seededPlayers = [...state.players].sort((a, b) => {
         if ((b.rating || 0) !== (a.rating || 0)) return (b.rating || 0) - (a.rating || 0);
         return a.name.localeCompare(b.name, 'pt-BR');
@@ -2376,13 +2493,14 @@
           player: p,
           seed: idx + 1,
           points: 0,
+          gamesPlayed: 0,
           wins: 0,
           draws: 0,
           losses: 0,
           whites: 0,
           blacks: 0,
           colorHistory: [], // 'W' | 'B'
-          opponents: [], // [{ opponentId, scoreObtained, opponentRating, isPlayed }]
+          opponents: [],
           hadBye: false,
           eliminated: false,
           tiebreakers: {}
@@ -2397,6 +2515,7 @@
             const st = statsMap[m.whiteId];
             st.points += 1;
             st.wins += 1;
+            st.gamesPlayed += 1;
             st.hadBye = true;
             return;
           }
@@ -2413,6 +2532,9 @@
             wStat.colorHistory.push('W');
             bStat.colorHistory.push('B');
           }
+
+          wStat.gamesPlayed += 1;
+          bStat.gamesPlayed += 1;
 
           let wPts = 0, bPts = 0;
           if (m.result === '1-0' || m.result === '1F-0F') {
@@ -2451,35 +2573,29 @@
         });
       });
 
-      // Cálculo dos Critérios de Desempate FIDE
       const allStats = Object.values(statsMap);
       allStats.forEach(st => {
         const oppScores = st.opponents.map(o => statsMap[o.opponentId]?.points ?? 0);
 
-        // Buchholz Total
         const bhTotal = oppScores.reduce((acc, v) => acc + v, 0);
 
-        // Buchholz Cut 1 (descarta o menor escore entre os oponentes)
         let bhCut1 = bhTotal;
         if (oppScores.length > 0) {
           const minOpp = Math.min(...oppScores);
           bhCut1 = bhTotal - minOpp;
         }
 
-        // Sonneborn-Berger
         const sb = st.opponents.reduce((acc, o) => {
           const oppPts = statsMap[o.opponentId]?.points ?? 0;
           return acc + (o.scoreObtained * oppPts);
         }, 0);
 
-        // Sistema Koya (pontos contra oponentes com >= 50% dos pontos possíveis)
         const halfMax = roundsToProcess.length * 0.5;
         const koya = st.opponents.reduce((acc, o) => {
           const oppPts = statsMap[o.opponentId]?.points ?? 0;
           return oppPts >= halfMax ? acc + o.scoreObtained : acc;
         }, 0);
 
-        // TPR (Tournament Performance Rating aproximado FIDE)
         const ratedOpps = st.opponents.filter(o => o.isPlayed && o.opponentRating > 0);
         let tpr = 0;
         if (ratedOpps.length > 0) {
@@ -2500,7 +2616,6 @@
         };
       });
 
-      // Ordenação Final respeitando Pontos e a Ordem dos Critérios Ativos
       const activeTBs = state.config.tiebreakers.filter(t => t.active);
 
       allStats.sort((a, b) => {
@@ -2508,7 +2623,6 @@
 
         for (const tb of activeTBs) {
           if (tb.id === 'direct') {
-            // Confronto Direto entre A e B
             const directMatches = a.opponents.filter(o => o.opponentId === b.player.id);
             if (directMatches.length > 0) {
               const aVsB = directMatches.reduce((acc, o) => acc + o.scoreObtained, 0);
@@ -2522,7 +2636,6 @@
           }
         }
 
-        // Critério final: Rating inicial e Seed
         if ((b.player.rating || 0) !== (a.player.rating || 0)) {
           return (b.player.rating || 0) - (a.player.rating || 0);
         }
@@ -2533,20 +2646,20 @@
     }
 
     // =========================================================================
-    // 8. MOTOR DE EMPARCEIRAMENTO (SUÍÇO FIDE, ROUND-ROBIN E ELIMINATÓRIA)
+    // 9. MOTOR DE EMPARCEIRAMENTO (SUÍÇO, ACELERADO, EQUIPES, ROUND-ROBIN, KO)
     // =========================================================================
     function generateNextRound() {
       if (cloudState.viewerMode) return;
 
       const presentPlayers = state.players.filter(p => getPlayerStatus(p) === 'active');
       const requestedByePlayers = state.players.filter(p => getPlayerStatus(p) === 'bye');
+      const inactivePlayers = state.players.filter(p => getPlayerStatus(p) === 'inactive');
 
       if (presentPlayers.length + requestedByePlayers.length < 2 && presentPlayers.length < 2) {
         showToast('É necessário ter pelo menos 2 jogadores ativos (presentes) para gerar uma rodada.', 'error');
         return;
       }
 
-      // Verificar se a rodada anterior possui resultados pendentes
       if (state.rounds.length > 0) {
         const lastRound = state.rounds[state.rounds.length - 1];
         const pending = lastRound.pairings.filter(p => p.result === null);
@@ -2588,7 +2701,6 @@
         return;
       }
 
-      // Reordenar mesas e garantir numeração sequencial
       const regularMatches = pairings.filter(p => !p.isBye);
       const byeMatches = pairings.filter(p => p.isBye);
       let boardSeq = 1;
@@ -2598,7 +2710,8 @@
 
       state.rounds.push({
         roundNumber: nextRoundNum,
-        pairings
+        pairings,
+        inactiveIds: inactivePlayers.map(p => p.id)
       });
       state.selectedRoundView = nextRoundNum;
 
@@ -2614,13 +2727,11 @@
       const lastB = statB.colorHistory[statB.colorHistory.length - 1];
 
       if (lastA && lastB && lastA !== lastB) {
-        // Se A jogou de Pretas e B de Brancas na última rodada, A recebe Brancas e B recebe Pretas
         return lastA === 'B'
           ? [statA.player.id, statB.player.id]
           : [statB.player.id, statA.player.id];
       }
 
-      // Se apenas um dos jogadores possui histórico de cor na rodada anterior, respeita sua alternância
       if (lastA && !lastB) {
         return lastA === 'B'
           ? [statA.player.id, statB.player.id]
@@ -2632,8 +2743,7 @@
           : [statA.player.id, statB.player.id];
       }
 
-      // 2. Se ambos tiveram a mesma última cor (ou nenhum jogou ainda):
-      // Desempata pelo equilíbrio acumulado de cores (quem jogou menos de Brancas recebe Brancas)
+      // 2. Desempate pelo saldo acumulado de cores (quem jogou menos de Brancas recebe Brancas)
       const diffA = statA.whites - statA.blacks;
       const diffB = statB.whites - statB.blacks;
 
@@ -2656,6 +2766,7 @@
           blackId: null,
           result: '1-0',
           isBye: true,
+          isRequestedBye: true,
           isForfeit: false
         }));
     }
@@ -2666,9 +2777,7 @@
       const pairings = [...explicitByes];
       let board = 1;
 
-      // Atribuição de BYE caso número ímpar de jogadores ativos
       if (pool.length % 2 === 1) {
-        // Escolhe o jogador de menor pontuação/rating que ainda não recebeu BYE
         let byeIdx = -1;
         for (let i = pool.length - 1; i >= 0; i--) {
           if (!pool[i].hadBye) {
@@ -2686,40 +2795,30 @@
           blackId: null,
           result: '1-0',
           isBye: true,
+          isRequestedBye: false,
           isForfeit: false
         });
       }
 
-      // Agrupamento por pontuação (Score Groups FIDE Dutch)
       const used = new Set();
       const havePlayed = (id1, id2) => statsById[id1].opponents.some(o => o.opponentId === id2);
-
-      // Organiza em blocos de mesma pontuação com transposição (S1 vs S2)
       let remaining = [...pool];
 
       while (remaining.length >= 2) {
         const currentScore = remaining[0].points;
         let group = remaining.filter(s => s.points === currentScore);
-
-        // Se o grupo tem menos de 2 jogadores, puxa do próximo grupo de pontuação (floater)
-        if (group.length < 2) {
-          group = remaining.slice(0, 2);
-        }
+        if (group.length < 2) group = remaining.slice(0, 2);
 
         const half = Math.floor(group.length / 2);
         const s1 = group.slice(0, half);
         const s2 = group.slice(half);
-
         let pairedInGroup = false;
 
         for (let i = 0; i < s1.length; i++) {
           const p1 = s1[i];
           if (used.has(p1.player.id)) continue;
 
-          // Tenta encontrar adversário em s2 que ainda não enfrentou
           let opponent = s2.find(cand => !used.has(cand.player.id) && !havePlayed(p1.player.id, cand.player.id));
-
-          // Fallback: qualquer disponível em remaining que não enfrentou
           if (!opponent) {
             opponent = remaining.find(cand =>
               cand.player.id !== p1.player.id &&
@@ -2727,8 +2826,6 @@
               !havePlayed(p1.player.id, cand.player.id)
             );
           }
-
-          // Último recurso (torneios pequenos com muitas rodadas): permite repetição
           if (!opponent) {
             opponent = remaining.find(cand => cand.player.id !== p1.player.id && !used.has(cand.player.id));
           }
@@ -2752,7 +2849,6 @@
         }
 
         if (!pairedInGroup) {
-          // Pareamento direto dos dois primeiros restantes caso transposição falhe
           const pA = remaining[0];
           const pB = remaining[1];
           used.add(pA.player.id);
@@ -2772,18 +2868,10 @@
         remaining = remaining.filter(s => !used.has(s.player.id));
       }
 
-      // Ajustar número da mesa do BYE para o final
-      pairings.forEach(p => {
-        if (p.isBye) p.board = board;
-      });
-
       return pairings;
     }
 
     function generateAcceleratedSwissPairings(roundNum, standings, statsById) {
-      // Sistema Suíço Acelerado (FIDE C.04.5):
-      // Na primeira metade do torneio, a metade superior (por seed/rating) recebe +1.0 ponto virtual
-      // (ou +0.5 na rodada final da fase acelerada) apenas para efeito de ordenação e agrupamento.
       const totalRounds = getEffectiveTotalRounds();
       const accelRounds = Math.max(1, Math.ceil(totalRounds / 2));
 
@@ -2811,17 +2899,6 @@
     }
 
     function generateTeamSwissPairings(roundNum, standings, statsById) {
-      // Sistema Suíço por Equipes:
-      // Identifica a equipe pelo sufixo entre parênteses/colchetes ou prefixo antes de " - " no nome,
-      // evitando confrontos entre jogadores da mesma equipe sempre que possível.
-      const extractTeam = (name) => {
-        const bracketMatch = name.match(/[\[(]([^\])]+)[\])]/);
-        if (bracketMatch) return bracketMatch[1].trim().toLowerCase();
-        const dashParts = name.split(' - ');
-        if (dashParts.length > 1) return dashParts[0].trim().toLowerCase();
-        return '';
-      };
-
       const explicitByes = createExplicitByePairings(roundNum, standings);
       const pool = standings.filter(s => getPlayerStatus(s.player) === 'active');
       const pairings = [...explicitByes];
@@ -2845,6 +2922,7 @@
           blackId: null,
           result: '1-0',
           isBye: true,
+          isRequestedBye: false,
           isForfeit: false
         });
       }
@@ -2852,8 +2930,8 @@
       const used = new Set();
       const havePlayed = (id1, id2) => statsById[id1].opponents.some(o => o.opponentId === id2);
       const sameTeam = (p1, p2) => {
-        const t1 = extractTeam(p1.player.name);
-        const t2 = extractTeam(p2.player.name);
+        const t1 = resolvePlayerTeam(p1.player).toLowerCase();
+        const t2 = resolvePlayerTeam(p2.player).toLowerCase();
         return t1 !== '' && t1 === t2;
       };
 
@@ -2873,7 +2951,7 @@
           !sameTeam(p1, cand)
         );
 
-        // Prioridade 2: Adversário inédito (mesmo se mesma equipe em torneios pequenos)
+        // Prioridade 2: Adversário inédito
         if (!opponent) {
           opponent = remaining.find(cand =>
             cand.player.id !== p1.player.id &&
@@ -2882,7 +2960,7 @@
           );
         }
 
-        // Fallback final
+        // Prioridade 3: Qualquer disponível
         if (!opponent) {
           opponent = remaining.find(cand => cand.player.id !== p1.player.id && !used.has(cand.player.id));
         }
@@ -2904,14 +2982,10 @@
         remaining = remaining.filter(s => !used.has(s.player.id));
       }
 
-      pairings.forEach(p => {
-        if (p.isBye) p.board = board;
-      });
       return pairings;
     }
 
     function generateRoundRobinPairings(roundNum, standings, isDouble = false) {
-      // Tabela de Berger / Método do Círculo fixando o primeiro jogador
       const seeded = [...standings].sort((a, b) => a.seed - b.seed).map(s => s.player.id);
       if (seeded.length % 2 === 1) {
         seeded.push('BYE_DUMMY');
@@ -2925,7 +2999,6 @@
       const fixed = seeded[0];
       let rotating = seeded.slice(1);
 
-      // Rotaciona (effectiveRound - 1) vezes
       const shift = (effectiveRound - 1) % rotating.length;
       for (let i = 0; i < shift; i++) {
         rotating.unshift(rotating.pop());
@@ -2939,7 +3012,6 @@
         const p1 = circle[i];
         const p2 = circle[n - 1 - i];
 
-        // Alternância de cores Berger (invertida no returno do Double Round-Robin)
         let swap = (i === 0) ? (effectiveRound % 2 === 0) : (i % 2 === 1);
         if (isSecondLeg) swap = !swap;
 
@@ -2955,6 +3027,7 @@
             blackId: null,
             result: '1-0',
             isBye: true,
+            isRequestedBye: false,
             isForfeit: false
           });
         } else {
@@ -2970,9 +3043,6 @@
         }
       }
 
-      pairings.forEach(p => {
-        if (p.isBye) p.board = board;
-      });
       return pairings;
     }
 
@@ -2984,7 +3054,7 @@
 
       const pool = [...survivors];
       if (pool.length % 2 === 1) {
-        const byePlayer = pool.shift(); // Melhor seed recebe bye no mata-mata
+        const byePlayer = pool.shift();
         pairings.push({
           id: `m_${roundNum}_bye`,
           board: 999,
@@ -2992,6 +3062,7 @@
           blackId: null,
           result: '1-0',
           isBye: true,
+          isRequestedBye: false,
           isForfeit: false
         });
       }
@@ -3012,18 +3083,16 @@
         });
       }
 
-      pairings.forEach(p => {
-        if (p.isBye) p.board = board;
-      });
       return pairings;
     }
 
     // =========================================================================
-    // 9. RENDERIZAÇÃO DA ABA 3 (RODADAS E LANÇAMENTO DE RESULTADOS)
+    // 10. RENDERIZAÇÃO DA ABA 3 (EMPARCEIRAMENTO, RESULTADOS E INVERSÃO DE COR)
     // =========================================================================
     function renderRoundsView() {
       const pillsContainer = document.getElementById('rounds-selector-pills');
       const pairingsList = document.getElementById('pairings-list');
+      const inactiveBox = document.getElementById('round-inactive-box');
       const emptyState = document.getElementById('rounds-empty-state');
       const deleteLastBtn = document.getElementById('btn-delete-last-round');
       const exportPdfBtn = document.getElementById('btn-export-round-pdf');
@@ -3036,7 +3105,7 @@
 
       if (nextRoundNum <= effectiveMax && !cloudState.viewerMode) {
         genBtn.classList.remove('hidden');
-        genLabel.textContent = `Gerar Rodada ${nextRoundNum}`;
+        genLabel.textContent = `Gerar Próxima Rodada (R${nextRoundNum})`;
       } else {
         genBtn.classList.add('hidden');
       }
@@ -3055,13 +3124,13 @@
         exportPdfBtn.classList.add('hidden');
       }
 
-      // Renderizar pílulas das rodadas
       if (state.rounds.length === 0) {
         pillsContainer.innerHTML = '<span class="text-xs text-slate-400 italic">Nenhuma rodada iniciada</span>';
         document.getElementById('current-round-title').textContent = 'Nenhuma rodada gerada';
-        document.getElementById('current-round-subtitle').textContent = 'Clique em "Gerar Rodada 1" após cadastrar pelo menos 2 jogadores.';
+        document.getElementById('current-round-subtitle').textContent = 'Clique em "Gerar Próxima Rodada (R1)" após cadastrar pelo menos 2 jogadores.';
         document.getElementById('current-round-status-badge').classList.add('hidden');
         pairingsList.innerHTML = '';
+        inactiveBox.classList.add('hidden');
         emptyState.classList.remove('hidden');
         return;
       }
@@ -3075,8 +3144,8 @@
         const isSelected = r.roundNumber === state.selectedRoundView;
         const allDone = r.pairings.every(p => p.result !== null);
         return `
-          <button onclick="selectRoundView(${r.roundNumber})" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${isSelected ? 'bg-slate-900 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
-            <span>Rodada ${r.roundNumber}</span>
+          <button onclick="selectRoundView(${r.roundNumber})" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${isSelected ? 'bg-[#0F1E32] text-white shadow-2xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
+            <span>R${r.roundNumber}</span>
             <span class="w-2 h-2 rounded-full ${allDone ? 'bg-emerald-400' : 'bg-amber-400'}"></span>
           </button>
         `;
@@ -3100,7 +3169,6 @@
         statusBadge.textContent = 'Em Andamento';
       }
 
-      // Pontuação acumulada antes desta rodada
       const prevStandings = computeStandings(currentRound.roundNumber - 1);
       const ptsMap = {};
       prevStandings.forEach(s => ptsMap[s.player.id] = s.points);
@@ -3115,13 +3183,14 @@
         const bPts = m.blackId ? (ptsMap[m.blackId] ?? 0) : 0;
 
         if (m.isBye) {
+          const byeTypeText = m.isRequestedBye ? 'BYE Solicitado (+1.0 ponto)' : 'BYE Oficial FIDE (+1.0 ponto automático)';
           return `
-            <div class="p-4 bg-amber-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="p-4 bg-amber-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div class="flex items-center gap-3">
-                <span class="w-8 h-8 rounded-lg bg-slate-200 text-slate-700 font-mono text-xs font-bold flex items-center justify-center shrink-0">M${m.board}</span>
+                <span class="w-8 h-8 rounded-lg bg-amber-200/70 text-amber-950 font-mono text-xs font-bold flex items-center justify-center shrink-0">M${m.board}</span>
                 <div>
-                  <div class="font-bold text-sm text-slate-900">${escapeHTML(wPlayer?.name || 'Jogador')} <span class="text-xs font-mono text-slate-500">(${wPts.toFixed(1)} pts)</span></div>
-                  <div class="text-xs text-amber-700 font-semibold">BYE Oficial FIDE (+1.0 ponto automático)</div>
+                  <div class="font-bold text-sm text-[#0F1E32]">${escapeHTML(wPlayer?.name || 'Jogador')} <span class="text-xs font-mono text-slate-500">(${wPts.toFixed(1)} pts)</span></div>
+                  <div class="text-xs text-amber-800 font-semibold">${byeTypeText}</div>
                 </div>
               </div>
               <span class="px-3 py-1 rounded-lg bg-amber-100 text-amber-900 font-mono text-xs font-bold self-start sm:self-center">1 - 0 (BYE)</span>
@@ -3130,11 +3199,11 @@
         }
 
         const btnClass = (val) => m.result === val
-          ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
+          ? 'bg-[#C81E32] text-white border-[#C81E32] shadow-2xs'
           : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100';
 
         const woBtnClass = (val) => m.result === val
-          ? 'bg-red-600 text-white border-red-600'
+          ? 'bg-[#0F1E32] text-white border-[#0F1E32]'
           : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100';
 
         return `
@@ -3142,20 +3211,20 @@
             <!-- Mesa & Brancas -->
             <div class="lg:col-span-4 flex items-center justify-between lg:justify-end gap-2.5">
               <div class="flex items-center gap-2 lg:hidden">
-                <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-mono text-xs font-bold">Mesa ${m.board}</span>
+                <span class="px-2 py-0.5 rounded bg-slate-200 text-[#0F1E32] font-mono text-xs font-bold">Mesa ${m.board}</span>
               </div>
               <div class="text-left lg:text-right min-w-0">
                 <div class="flex items-center lg:justify-end gap-1.5">
-                  <span class="w-4 h-4 rounded-xs bg-white border-2 border-slate-400 inline-block shrink-0" title="Peças Brancas"></span>
-                  <span class="text-sm font-bold text-slate-900 truncate">${escapeHTML(wPlayer?.name || '—')}</span>
+                  <span class="w-4 h-4 rounded-xs bg-white border-2 border-slate-500 inline-block shrink-0" title="Peças Brancas"></span>
+                  <span class="text-sm font-bold text-[#0F1E32] truncate">${escapeHTML(wPlayer?.name || '—')}</span>
                 </div>
                 <div class="text-[11px] text-slate-500 font-mono">
-                  (${wPts.toFixed(1)} pts) • Rtg: ${wPlayer?.rating || 'Unr'}
+                  (${wPts.toFixed(1)} pts) • Rtg: ${wPlayer?.rating || 'S/R'}
                 </div>
               </div>
             </div>
 
-            <!-- Botões de Resultado -->
+            <!-- Botões de Resultado & Inverter Cores -->
             <div class="lg:col-span-4 flex flex-col items-center justify-center gap-1.5">
               <div class="flex items-center gap-2">
                 <span class="hidden lg:inline text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Mesa ${m.board}</span>
@@ -3163,16 +3232,16 @@
                   <button
                     type="button"
                     onclick="swapMatchColors(${currentRound.roundNumber}, '${m.id}')"
-                    title="Inverter cores das peças (Brancas ↔ Pretas)"
-                    class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-900 border border-slate-200 hover:border-amber-300 text-[10px] font-bold transition inline-flex items-center gap-1"
+                    title="Inverter cores das peças nesta mesa (Brancas ↔ Pretas)"
+                    class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-[#C81E32] border border-slate-200 hover:border-rose-300 text-[10px] font-bold transition inline-flex items-center gap-1"
                   >
                     <i data-lucide="arrow-left-right" class="w-3 h-3"></i>
-                    <span>Inverter Cores</span>
+                    <span>Brancas ↔ Pretas</span>
                   </button>
                 `}
               </div>
               ${cloudState.viewerMode ? `
-                <div class="px-4 py-1.5 rounded-xl bg-slate-100 border border-slate-200 font-mono text-sm font-extrabold text-slate-800">
+                <div class="px-4 py-1.5 rounded-xl bg-slate-100 border border-slate-200 font-mono text-sm font-extrabold text-[#0F1E32]">
                   ${m.result ? m.result.replace('0.5-0.5', '½ - ½') : 'Em jogo'}
                 </div>
               ` : `
@@ -3182,10 +3251,10 @@
                   <button onclick="setMatchResult(${currentRound.roundNumber}, '${m.id}', '0-1')" class="px-3 py-1.5 rounded-lg border text-xs font-mono font-bold transition ${btnClass('0-1')}">0 - 1</button>
                 </div>
                 <div class="flex items-center gap-1.5">
-                  <button onclick="setMatchResult(${currentRound.roundNumber}, '${m.id}', '1F-0F')" title="Vitória por W.O. das Brancas" class="px-2 py-0.5 rounded border text-[10px] font-mono font-semibold transition ${woBtnClass('1F-0F')}">1F-0F</button>
-                  <button onclick="setMatchResult(${currentRound.roundNumber}, '${m.id}', '0F-1F')" title="Vitória por W.O. das Pretas" class="px-2 py-0.5 rounded border text-[10px] font-mono font-semibold transition ${woBtnClass('0F-1F')}">0F-1F</button>
-                  <button onclick="setMatchResult(${currentRound.roundNumber}, '${m.id}', '0F-0F')" title="Duplo W.O." class="px-2 py-0.5 rounded border text-[10px] font-mono font-semibold transition ${woBtnClass('0F-0F')}">0F-0F</button>
-                  ${m.result ? `<button onclick="setMatchResult(${currentRound.roundNumber}, '${m.id}', null)" title="Limpar resultado" class="px-1.5 py-0.5 text-[10px] text-slate-400 hover:text-slate-700">Limpar</button>` : ''}
+                  <button onclick="setMatchResult(${currentRound.roundNumber}, '${m.id}', '1F-0F')" title="Vitória por W.O. das Brancas" class="px-2 py-0.5 rounded border text-[10px] font-mono font-semibold transition ${woBtnClass('1F-0F')}">1F - 0F</button>
+                  <button onclick="setMatchResult(${currentRound.roundNumber}, '${m.id}', '0F-1F')" title="Vitória por W.O. das Pretas" class="px-2 py-0.5 rounded border text-[10px] font-mono font-semibold transition ${woBtnClass('0F-1F')}">0F - 1F</button>
+                  <button onclick="setMatchResult(${currentRound.roundNumber}, '${m.id}', '0F-0F')" title="Duplo W.O." class="px-2 py-0.5 rounded border text-[10px] font-mono font-semibold transition ${woBtnClass('0F-0F')}">0F - 0F</button>
+                  ${m.result ? `<button onclick="setMatchResult(${currentRound.roundNumber}, '${m.id}', null)" title="Limpar resultado" class="px-1.5 py-0.5 text-[10px] text-slate-400 hover:text-[#C81E32] font-semibold">Limpar</button>` : ''}
                 </div>
               `}
             </div>
@@ -3194,17 +3263,32 @@
             <div class="lg:col-span-4 flex items-center justify-start gap-2.5">
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5">
-                  <span class="w-4 h-4 rounded-xs bg-slate-900 border border-slate-900 inline-block shrink-0" title="Peças Pretas"></span>
-                  <span class="text-sm font-bold text-slate-900 truncate">${escapeHTML(bPlayer?.name || '—')}</span>
+                  <span class="w-4 h-4 rounded-xs bg-[#0F1E32] border border-[#0F1E32] inline-block shrink-0" title="Peças Pretas"></span>
+                  <span class="text-sm font-bold text-[#0F1E32] truncate">${escapeHTML(bPlayer?.name || '—')}</span>
                 </div>
                 <div class="text-[11px] text-slate-500 font-mono">
-                  Rtg: ${bPlayer?.rating || 'Unr'} • (${bPts.toFixed(1)} pts)
+                  Rtg: ${bPlayer?.rating || 'S/R'} • (${bPts.toFixed(1)} pts)
                 </div>
               </div>
             </div>
           </div>
         `;
       }).join('');
+
+      // Exibição clara dos jogadores Inativos naquela rodada
+      const inactiveIds = currentRound.inactiveIds || [];
+      if (inactiveIds.length > 0) {
+        const inactiveNames = inactiveIds.map(id => playersMap[id]?.name).filter(Boolean);
+        if (inactiveNames.length > 0) {
+          inactiveBox.classList.remove('hidden');
+          inactiveBox.innerHTML = `<span class="font-bold text-slate-700">Jogadores Inativos / Ausentes na Rodada ${currentRound.roundNumber} (0.0 pt):</span> ${escapeHTML(inactiveNames.join(', '))}`;
+        } else {
+          inactiveBox.classList.add('hidden');
+        }
+      } else {
+        inactiveBox.classList.add('hidden');
+      }
+
       lucide.createIcons();
     }
 
@@ -3224,7 +3308,6 @@
       match.whiteId = match.blackId;
       match.blackId = prevWhite;
 
-      // Se já houver resultado lançado na mesa, inverte o placar correspondentemente
       const invertResultMap = {
         '1-0': '0-1',
         '0-1': '1-0',
@@ -3239,7 +3322,7 @@
 
       saveState();
       renderRoundsView();
-      showToast(`Cores invertidas na Mesa ${match.board}.`, 'info');
+      showToast(`Cores invertidas na Mesa ${match.board} (Brancas ↔ Pretas).`, 'info');
     }
 
     function setMatchResult(roundNum, matchId, result) {
@@ -3259,8 +3342,8 @@
       if (cloudState.viewerMode || state.rounds.length === 0) return;
       const lastNum = state.rounds[state.rounds.length - 1].roundNumber;
       showConfirm(
-        `Excluir Última Rodada (Rodada ${lastNum})`,
-        `ATENÇÃO: Este recurso deve ser utilizado APENAS em caso de erro no registro dos resultados ou no emparceiramento. Ao confirmar, a Rodada ${lastNum} e todos os seus resultados serão permanentemente apagados, revertendo o torneio para o estado anterior. Deseja prosseguir?`,
+        `Excluir Última Rodada (R${lastNum})`,
+        `ALERTA REGULAMENTAR: Este recurso só deve ser utilizado em caso de erro no registro dos resultados ou no emparceiramento. Ao confirmar, a Rodada ${lastNum} será excluída, os pontos serão revertidos e a geração da rodada será reativada. Deseja prosseguir?`,
         () => {
           state.rounds.pop();
           state.selectedRoundView = Math.max(1, state.rounds.length);
@@ -3273,13 +3356,13 @@
     }
 
     // =========================================================================
-    // 10. ABA 4: CLASSIFICAÇÃO (PARCIAL E FINAL)
+    // 11. ABA 4: CLASSIFICAÇÃO & EXPORTAÇÃO (PDF, EXCEL .XLSX E CSV)
     // =========================================================================
     function renderStandingsView() {
       const uptoSelect = document.getElementById('standings-upto-round');
       const currentVal = uptoSelect.value;
 
-      uptoSelect.innerHTML = `<option value="all">Atual (${state.rounds.length} rodada${state.rounds.length === 1 ? '' : 's'})</option>`;
+      uptoSelect.innerHTML = `<option value="all">Classificação Atual (${state.rounds.length} rodada${state.rounds.length === 1 ? '' : 's'})</option>`;
       state.rounds.forEach(r => {
         uptoSelect.innerHTML += `<option value="${r.roundNumber}">Parcial após Rodada ${r.roundNumber}</option>`;
       });
@@ -3306,7 +3389,13 @@
       document.getElementById('standings-round-pill').textContent = `Após Rodada ${targetRound} de ${effectiveMax}`;
 
       const filtered = allStandings.filter(st => {
-        if (genderFilter !== 'ALL' && st.player.gender !== genderFilter) return false;
+        if (genderFilter !== 'ALL') {
+          if (genderFilter === 'O') {
+            if (st.player.gender === 'M' || st.player.gender === 'F') return false;
+          } else if (st.player.gender !== genderFilter) {
+            return false;
+          }
+        }
         if (catFilter !== 'ALL' && calculateFideCategory(st.player.birthDate) !== catFilter) return false;
         return true;
       });
@@ -3325,12 +3414,12 @@
       thead.innerHTML = `
         <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
           <th class="py-3.5 px-4 text-center w-16">Pos.</th>
-          <th class="py-3.5 px-4">Jogador</th>
+          <th class="py-3.5 px-4">Jogador / Equipe</th>
           <th class="py-3.5 px-3 text-right">Rating</th>
-          <th class="py-3.5 px-3 text-center">Cat.</th>
+          <th class="py-3.5 px-3 text-center">Categoria</th>
           <th class="py-3.5 px-3 text-center">J</th>
           <th class="py-3.5 px-3 text-center">V/E/D</th>
-          <th class="py-3.5 px-4 text-right bg-emerald-50/70 text-emerald-900">Pts</th>
+          <th class="py-3.5 px-4 text-right bg-rose-50/70 text-[#C81E32]">Pts</th>
           ${activeTBs.map(tb => `<th class="py-3.5 px-3 text-right" title="${tb.name}">${tb.code}</th>`).join('')}
         </tr>
       `;
@@ -3345,12 +3434,12 @@
       tbody.innerHTML = filtered.map((st, idx) => {
         const pos = idx + 1;
         const cat = calculateFideCategory(st.player.birthDate);
-        const gamesPlayed = st.wins + st.draws + st.losses;
+        const teamDisplay = resolvePlayerTeam(st.player);
 
         let medalBadge = `<span class="font-mono font-bold text-slate-600">${pos}º</span>`;
         let rowBg = 'hover:bg-slate-50';
         if (pos === 1) {
-          medalBadge = `<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-400 text-amber-950 font-extrabold text-xs shadow-xs">1º</span>`;
+          medalBadge = `<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-400 text-amber-950 font-extrabold text-xs shadow-2xs">1º</span>`;
           rowBg = 'bg-amber-50/30 hover:bg-amber-50/60';
         } else if (pos === 2) {
           medalBadge = `<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-300 text-slate-900 font-extrabold text-xs">2º</span>`;
@@ -3371,16 +3460,18 @@
           <tr class="${rowBg} transition">
             <td class="py-3 px-4 text-center">${medalBadge}</td>
             <td class="py-3 px-4">
-              <div class="font-bold text-slate-900">${escapeHTML(st.player.name)}</div>
-              <div class="text-[11px] text-slate-400">${st.player.gender === 'F' ? 'Feminino' : st.player.gender === 'M' ? 'Masculino' : ''}</div>
+              <div class="font-bold text-[#0F1E32]">${escapeHTML(st.player.name)}</div>
+              <div class="text-[11px] text-slate-400">
+                ${teamDisplay ? `${escapeHTML(teamDisplay)} • ` : ''}${st.player.gender === 'F' ? 'Feminino' : st.player.gender === 'M' ? 'Masculino' : st.player.gender === 'O' ? 'Outro' : ''}
+              </div>
             </td>
-            <td class="py-3 px-3 text-right font-mono text-xs font-semibold text-slate-700">${st.player.rating || 'Unr'}</td>
+            <td class="py-3 px-3 text-right font-mono text-xs font-semibold text-slate-700">${st.player.rating || 'S/R'}</td>
             <td class="py-3 px-3 text-center">
-              <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-600">${cat}</span>
+              <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-[#0F1E32]">${cat}</span>
             </td>
-            <td class="py-3 px-3 text-center font-mono text-xs text-slate-600">${gamesPlayed}</td>
+            <td class="py-3 px-3 text-center font-mono text-xs text-slate-600">${st.gamesPlayed}</td>
             <td class="py-3 px-3 text-center font-mono text-xs text-slate-500">${st.wins}/${st.draws}/${st.losses}</td>
-            <td class="py-3 px-4 text-right font-mono font-extrabold text-sm bg-emerald-50/50 text-emerald-900">${st.points.toFixed(1)}</td>
+            <td class="py-3 px-4 text-right font-mono font-extrabold text-sm bg-rose-50/50 text-[#C81E32]">${st.points.toFixed(1)}</td>
             ${tbCells}
           </tr>
         `;
@@ -3388,7 +3479,7 @@
     }
 
     // =========================================================================
-    // 11. EXPORTAÇÃO OFICIAL: PDF (jsPDF) E PLANILHAS (EXCEL XLSX & CSV)
+    // 12. EXPORTAÇÃO OFICIAL: PDF A4, EXCEL (.XLSX) E CSV
     // =========================================================================
     function exportStandingsPDF() {
       const { filtered, targetRound, isFinal } = getFilteredStandingsData();
@@ -3400,23 +3491,36 @@
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
       const cfg = state.config;
+      const tournamentTitle = (cfg.name || '').trim() || 'TORNEIO DE XADREZ FIDE';
       const activeTBs = cfg.tiebreakers.filter(t => t.active && t.id !== 'direct');
+      const extraArbiters = getParsedExtraArbitersList();
+      const dateText = formatEventDatesText(cfg) || '-';
 
-      doc.setFillColor(15, 23, 42);
-      doc.rect(0, 0, 210, 32, 'F');
+      // Cabeçalho Institucional GeTorX
+      doc.setFillColor(15, 30, 50);
+      doc.rect(0, 0, 210, 36, 'F');
+      doc.setFillColor(200, 30, 50);
+      doc.rect(0, 36, 210, 1.5, 'F');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9);
+      doc.setTextColor(244, 63, 94);
+      doc.text('GeTorX • SISTEMA OFICIAL DE ARBITRAGEM FIDE', 14, 8);
 
       doc.setTextColor(255, 255, 255);
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(15);
-      doc.text(cfg.name.toUpperCase(), 14, 13);
+      doc.setFontSize(14);
+      doc.text(`${tournamentTitle.toUpperCase()}`, 14, 15);
 
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(9);
+      doc.setFontSize(8.5);
       doc.setTextColor(203, 213, 225);
-      doc.text(`Local: ${cfg.location || '-'}  |  Árbitro Principal: ${cfg.arbiter || '-'}  |  Data: ${cfg.date || '-'}`, 14, 20);
-      doc.text(`Ritmo: ${cfg.timeControl}  |  ${isFinal ? 'RELATÓRIO DE CLASSIFICAÇÃO FINAL' : `CLASSIFICAÇÃO PARCIAL (APÓS RODADA ${targetRound})`}`, 14, 26);
+      doc.text(`Local: ${cfg.location || '-'}  |  Data: ${dateText}  |  Ritmo: ${cfg.timeControl}`, 14, 21.5);
+      doc.text(`Árbitro Principal: ${cfg.arbiter || '-'}${extraArbiters.length > 0 ? `  |  Equipe: ${extraArbiters.join('; ')}` : ''}`, 14, 27);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(255, 255, 255);
+      doc.text(`${isFinal ? 'RELATÓRIO DE CLASSIFICAÇÃO FINAL OFICIAL' : `CLASSIFICAÇÃO PARCIAL (APÓS RODADA ${targetRound})`}`, 14, 32.5);
 
-      const head = [['Pos', 'Nome do Jogador', 'Rtg', 'Cat.', 'V/E/D', 'Pts', ...activeTBs.map(t => t.code)]];
+      const head = [['Pos', 'Jogador', 'Equipe', 'Rtg', 'Cat.', 'J', 'V/E/D', 'Pts', ...activeTBs.map(t => t.code)]];
       const body = filtered.map((st, idx) => {
         const tbVals = activeTBs.map(tb => {
           const v = st.tiebreakers[tb.id] ?? 0;
@@ -3425,8 +3529,10 @@
         return [
           `${idx + 1}º`,
           st.player.name,
-          st.player.rating > 0 ? String(st.player.rating) : 'Unr',
+          resolvePlayerTeam(st.player) || '-',
+          st.player.rating > 0 ? String(st.player.rating) : 'S/R',
           calculateFideCategory(st.player.birthDate),
+          String(st.gamesPlayed),
           `${st.wins}/${st.draws}/${st.losses}`,
           st.points.toFixed(1),
           ...tbVals
@@ -3434,35 +3540,44 @@
       });
 
       doc.autoTable({
-        startY: 38,
+        startY: 42,
         head: head,
         body: body,
         theme: 'grid',
-        headStyles: { fillColor: [6, 95, 70], textColor: 255, fontStyle: 'bold', fontSize: 8 },
-        bodyStyles: { fontSize: 8, textColor: [15, 23, 42] },
+        headStyles: { fillColor: [200, 30, 50], textColor: 255, fontStyle: 'bold', fontSize: 7.5 },
+        bodyStyles: { fontSize: 7.5, textColor: [15, 30, 50] },
         alternateRowStyles: { fillColor: [248, 250, 252] },
         columnStyles: {
-          0: { halign: 'center', cellWidth: 11, fontStyle: 'bold' },
-          2: { halign: 'right', cellWidth: 14 },
-          3: { halign: 'center', cellWidth: 18 },
+          0: { halign: 'center', cellWidth: 10, fontStyle: 'bold' },
+          3: { halign: 'right', cellWidth: 12 },
           4: { halign: 'center', cellWidth: 16 },
-          5: { halign: 'right', cellWidth: 14, fontStyle: 'bold' }
+          5: { halign: 'center', cellWidth: 8 },
+          6: { halign: 'center', cellWidth: 14 },
+          7: { halign: 'right', cellWidth: 12, fontStyle: 'bold' }
         }
       });
 
+      // Campo de Assinatura do Árbitro Principal
       const finalY = doc.lastAutoTable.finalY + 18;
-      if (finalY < 275) {
+      if (finalY < 270) {
         doc.setDrawColor(100, 116, 139);
-        doc.line(14, finalY, 90, finalY);
-        doc.setFontSize(8);
+        doc.line(14, finalY, 100, finalY);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(15, 30, 50);
+        doc.text(`Árbitro Principal: ${cfg.arbiter || '___________________________________'}`, 14, finalY + 5);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
         doc.setTextColor(71, 85, 105);
-        doc.text(`Árbitro Principal: ${cfg.arbiter || '_________________________'}`, 14, finalY + 5);
-        doc.text(`Gerado em ${new Date().toLocaleString('pt-BR')} • Padrão FIDE`, 125, finalY + 5);
+        if (extraArbiters.length > 0) {
+          doc.text(`Equipe de Arbitragem: ${extraArbiters.join('; ')}`, 14, finalY + 10);
+        }
+        doc.text(`Documento emitido pelo GeTorX em ${new Date().toLocaleString('pt-BR')}`, 120, finalY + 5);
       }
 
-      const fileName = `classificacao_${isFinal ? 'final' : 'rodada_' + targetRound}_${slugify(cfg.name)}.pdf`;
+      const fileName = `getorx_classificacao_${isFinal ? 'final' : 'rodada_' + targetRound}_${slugify(tournamentTitle)}.pdf`;
       doc.save(fileName);
-      showToast('PDF de classificação gerado com sucesso!');
+      showToast('PDF Oficial exportado com sucesso!');
     }
 
     function exportRoundPDF() {
@@ -3472,6 +3587,7 @@
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
       const cfg = state.config;
+      const tournamentTitle = (cfg.name || '').trim() || 'TORNEIO DE XADREZ FIDE';
 
       const prevStandings = computeStandings(currentRound.roundNumber - 1);
       const ptsMap = {};
@@ -3480,16 +3596,24 @@
       const playersMap = {};
       state.players.forEach(p => playersMap[p.id] = p);
 
-      doc.setFillColor(15, 23, 42);
-      doc.rect(0, 0, 210, 30, 'F');
-      doc.setTextColor(255, 255, 255);
+      doc.setFillColor(15, 30, 50);
+      doc.rect(0, 0, 210, 32, 'F');
+      doc.setFillColor(200, 30, 50);
+      doc.rect(0, 32, 210, 1.5, 'F');
+
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(14);
-      doc.text(`${cfg.name.toUpperCase()} — RODADA ${currentRound.roundNumber}`, 14, 13);
+      doc.setFontSize(8.5);
+      doc.setTextColor(244, 63, 94);
+      doc.text('GeTorX • EMPARCEIRAMENTO OFICIAL', 14, 8);
+
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(13.5);
+      doc.text(`${tournamentTitle.toUpperCase()} — RODADA ${currentRound.roundNumber}`, 14, 15.5);
+
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(9);
+      doc.setFontSize(8.5);
       doc.setTextColor(203, 213, 225);
-      doc.text(`Local: ${cfg.location || '-'}  |  Árbitro: ${cfg.arbiter || '-'}  |  Ritmo: ${cfg.timeControl}`, 14, 21);
+      doc.text(`Local: ${cfg.location || '-'}  |  Árbitro Principal: ${cfg.arbiter || '-'}  |  Ritmo: ${cfg.timeControl}`, 14, 23);
 
       const head = [['Mesa', 'Pts', 'Peças Brancas', 'Rtg', 'Resultado', 'Rtg', 'Peças Pretas', 'Pts']];
       const body = currentRound.pairings.map(m => {
@@ -3499,21 +3623,21 @@
           String(m.board),
           (ptsMap[m.whiteId] ?? 0).toFixed(1),
           w ? w.name : '—',
-          w && w.rating > 0 ? String(w.rating) : 'Unr',
+          w && w.rating > 0 ? String(w.rating) : 'S/R',
           m.isBye ? 'BYE (1-0)' : (m.result || '___ - ___'),
-          m.isBye ? '-' : (b && b.rating > 0 ? String(b.rating) : 'Unr'),
-          m.isBye ? 'BYE (Sem oponente)' : (b ? b.name : '—'),
+          m.isBye ? '-' : (b && b.rating > 0 ? String(b.rating) : 'S/R'),
+          m.isBye ? (m.isRequestedBye ? 'BYE Solicitado' : 'BYE Oficial FIDE') : (b ? b.name : '—'),
           m.isBye ? '-' : (ptsMap[m.blackId] ?? 0).toFixed(1)
         ];
       });
 
       doc.autoTable({
-        startY: 36,
+        startY: 38,
         head,
         body,
         theme: 'grid',
-        headStyles: { fillColor: [30, 41, 59], textColor: 255, fontSize: 8 },
-        bodyStyles: { fontSize: 8.5, textColor: [15, 23, 42] },
+        headStyles: { fillColor: [15, 30, 50], textColor: 255, fontSize: 8 },
+        bodyStyles: { fontSize: 8.5, textColor: [15, 30, 50] },
         columnStyles: {
           0: { halign: 'center', cellWidth: 12, fontStyle: 'bold' },
           1: { halign: 'center', cellWidth: 12 },
@@ -3524,7 +3648,7 @@
         }
       });
 
-      doc.save(`emparceiramento_rodada_${currentRound.roundNumber}_${slugify(cfg.name)}.pdf`);
+      doc.save(`getorx_emparceiramento_rodada_${currentRound.roundNumber}_${slugify(tournamentTitle)}.pdf`);
       showToast(`PDF da Rodada ${currentRound.roundNumber} gerado!`);
     }
 
@@ -3537,18 +3661,20 @@
 
       const activeTBs = state.config.tiebreakers.filter(t => t.active && t.id !== 'direct');
 
+      // Aba 1: Classificação
       const standingsRows = filtered.map((st, idx) => {
         const row = {
           'Posição': idx + 1,
           'Nome do Jogador': st.player.name,
+          'Equipe': resolvePlayerTeam(st.player) || '-',
           'Rating': st.player.rating || 0,
           'Gênero': st.player.gender || '-',
           'Categoria FIDE': calculateFideCategory(st.player.birthDate),
-          'Jogos': st.wins + st.draws + st.losses,
+          'Jogos': st.gamesPlayed,
           'Vitórias': st.wins,
           'Empates': st.draws,
           'Derrotas': st.losses,
-          'Pontos': st.points
+          'Pontos (Pts)': st.points
         };
         activeTBs.forEach(tb => {
           row[tb.name] = st.tiebreakers[tb.id] ?? 0;
@@ -3556,6 +3682,19 @@
         return row;
       });
 
+      // Aba 2: Jogadores Inscritos
+      const playersRows = state.players.map((p, idx) => ({
+        'Nº': idx + 1,
+        'Nome Completo': p.name,
+        'Rating': p.rating || 0,
+        'Gênero': p.gender || '-',
+        'Data de Nascimento': p.birthDate || '-',
+        'Categoria FIDE': calculateFideCategory(p.birthDate),
+        'Equipe': resolvePlayerTeam(p) || '-',
+        'Status Atual': getPlayerStatus(p) === 'active' ? 'Ativo' : getPlayerStatus(p) === 'bye' ? 'Bye' : 'Inativo'
+      }));
+
+      // Aba 3: Rodadas
       const playersMap = {};
       state.players.forEach(p => playersMap[p.id] = p);
       const roundsRows = [];
@@ -3574,17 +3713,15 @@
       });
 
       const wb = XLSX.utils.book_new();
-      const ws1 = XLSX.utils.json_to_sheet(standingsRows);
-      XLSX.utils.book_append_sheet(wb, ws1, 'Classificacao');
-
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(standingsRows), 'Classificacao');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(playersRows), 'Jogadores');
       if (roundsRows.length > 0) {
-        const ws2 = XLSX.utils.json_to_sheet(roundsRows);
-        XLSX.utils.book_append_sheet(wb, ws2, 'Rodadas_Emparceiramentos');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(roundsRows), 'Rodadas');
       }
 
-      const fileName = `torneio_xadrez_${isFinal ? 'final' : 'rodada_' + targetRound}_${slugify(state.config.name)}.xlsx`;
+      const fileName = `getorx_${isFinal ? 'classificacao_final' : 'rodada_' + targetRound}_${slugify(state.config.name)}.xlsx`;
       XLSX.writeFile(wb, fileName);
-      showToast('Planilha Excel (.xlsx) exportada com sucesso!');
+      showToast('Planilha Excel (.xlsx) exportada com abas Classificação, Jogadores e Rodadas!');
     }
 
     function exportStandingsCSV() {
@@ -3595,16 +3732,18 @@
       }
 
       const activeTBs = state.config.tiebreakers.filter(t => t.active && t.id !== 'direct');
-      const headers = ['Posicao', 'Nome', 'Rating', 'Genero', 'Categoria', 'Vitorias', 'Empates', 'Derrotas', 'Pontos', ...activeTBs.map(t => t.code)];
+      const headers = ['Posicao', 'Nome', 'Equipe', 'Rating', 'Genero', 'Categoria', 'Jogos', 'Vitorias', 'Empates', 'Derrotas', 'Pontos', ...activeTBs.map(t => t.code)];
 
       const lines = [headers.join(';')];
       filtered.forEach((st, idx) => {
         const vals = [
           idx + 1,
           `"${st.player.name.replace(/"/g, '""')}"`,
+          `"${resolvePlayerTeam(st.player).replace(/"/g, '""')}"`,
           st.player.rating || 0,
           st.player.gender || '',
           calculateFideCategory(st.player.birthDate),
+          st.gamesPlayed,
           st.wins,
           st.draws,
           st.losses,
@@ -3619,14 +3758,14 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `classificacao_rodada_${targetRound}_${slugify(state.config.name)}.csv`;
+      a.download = `getorx_classificacao_rodada_${targetRound}_${slugify(state.config.name)}.csv`;
       a.click();
       URL.revokeObjectURL(url);
       showToast('Arquivo CSV exportado com sucesso!');
     }
 
     // =========================================================================
-    // 12. UTILITÁRIOS E REINICIALIZAÇÃO DO TORNEIO
+    // 13. UTILITÁRIOS E REINICIALIZAÇÃO
     // =========================================================================
     function resetTournamentPrompt() {
       if (cloudState.viewerMode) return;
