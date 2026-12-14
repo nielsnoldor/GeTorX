@@ -2025,6 +2025,7 @@
           rating,
           gender,
           birthDate,
+          status: 'active',
           active: true
         });
         showToast(`Jogador "${name}" inscrito no torneio.`);
@@ -2060,14 +2061,38 @@
       );
     }
 
-    function togglePlayerActive(playerId) {
+    function getPlayerStatus(p) {
+      if (p.status === 'active' || p.status === 'bye' || p.status === 'inactive') {
+        return p.status;
+      }
+      return p.active === false ? 'inactive' : 'active';
+    }
+
+    function setPlayerStatus(playerId, newStatus) {
       if (cloudState.viewerMode) return;
       const p = state.players.find(item => item.id === playerId);
       if (!p) return;
-      p.active = p.active === false ? true : false;
+      p.status = newStatus;
+      p.active = (newStatus === 'active');
       saveState();
       renderPlayersTable();
-      showToast(p.active ? `${p.name} reativado para próximas rodadas.` : `${p.name} marcado como ausente/inativo.`);
+
+      const labels = {
+        active: `${p.name}: Ativo (Presente) — entrará no próximo emparceiramento.`,
+        bye: `${p.name}: Bye — receberá folga pontuada (+1.0 pt) na próxima rodada.`,
+        inactive: `${p.name}: Inativo (Ausente) — ficará fora do emparceiramento sem pontuar.`
+      };
+      showToast(labels[newStatus] || labels.active, newStatus === 'inactive' ? 'warning' : 'info');
+    }
+
+    function cyclePlayerStatus(playerId) {
+      if (cloudState.viewerMode) return;
+      const p = state.players.find(item => item.id === playerId);
+      if (!p) return;
+      const order = ['active', 'bye', 'inactive'];
+      const current = getPlayerStatus(p);
+      const next = order[(order.indexOf(current) + 1) % order.length];
+      setPlayerStatus(playerId, next);
     }
 
     function clearAllPlayersPrompt() {
@@ -2121,11 +2146,33 @@
       tbody.innerHTML = filtered.map((p, idx) => {
         const seedNumber = sorted.findIndex(item => item.id === p.id) + 1;
         const cat = calculateFideCategory(p.birthDate);
-        const isActive = p.active !== false;
+        const status = getPlayerStatus(p);
+        const isInactive = status === 'inactive';
         const bdateFormatted = p.birthDate ? p.birthDate.split('-').reverse().join('/') : '—';
 
+        const statusOptions = [
+          { val: 'active', label: 'Ativo', activeClass: 'bg-emerald-600 text-white shadow-2xs' },
+          { val: 'bye', label: 'Bye', activeClass: 'bg-amber-500 text-white shadow-2xs' },
+          { val: 'inactive', label: 'Inativo', activeClass: 'bg-slate-600 text-white shadow-2xs' }
+        ];
+
+        const statusControlHTML = `
+          <div class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200" role="group" aria-label="Status do jogador">
+            ${statusOptions.map(opt => `
+              <button
+                type="button"
+                onclick="setPlayerStatus('${p.id}', '${opt.val}')"
+                ${cloudState.viewerMode ? 'disabled' : ''}
+                class="px-2 py-1 rounded-lg text-[11px] font-bold transition ${status === opt.val ? opt.activeClass : 'text-slate-500 hover:text-slate-800'}"
+              >
+                ${opt.label}
+              </button>
+            `).join('')}
+          </div>
+        `;
+
         return `
-          <tr class="hover:bg-slate-50 transition ${!isActive ? 'opacity-50 bg-slate-50' : ''}">
+          <tr class="hover:bg-slate-50 transition ${isInactive ? 'opacity-55 bg-slate-50' : ''}">
             <td class="py-3 px-4 text-center font-mono text-xs font-bold text-slate-500">${seedNumber}</td>
             <td class="py-3 px-4 font-bold text-slate-900">${escapeHTML(p.name)}</td>
             <td class="py-3 px-4 text-right font-mono text-xs font-semibold text-slate-700">${p.rating > 0 ? p.rating : '<span class="text-slate-400">Unr</span>'}</td>
@@ -2135,9 +2182,7 @@
               <span class="ml-1.5 px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">${cat}</span>
             </td>
             <td class="py-3 px-4 text-center">
-              <button type="button" onclick="togglePlayerActive('${p.id}')" ${cloudState.viewerMode ? 'disabled' : ''} class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
-                ${isActive ? 'Ativo' : 'Ausente (Bye)'}
-              </button>
+              ${statusControlHTML}
             </td>
             <td class="py-3 px-4 text-right">
               ${cloudState.viewerMode ? '<span class="text-xs text-slate-400">—</span>' : `
@@ -2257,6 +2302,7 @@
           rating,
           gender,
           birthDate,
+          status: 'active',
           active: true
         });
         importedCount++;
@@ -2299,6 +2345,7 @@
           rating: s.rating,
           gender: s.gender,
           birthDate: s.birthDate,
+          status: 'active',
           active: true
         });
       });
@@ -2491,9 +2538,11 @@
     function generateNextRound() {
       if (cloudState.viewerMode) return;
 
-      const activePlayers = state.players.filter(p => p.active !== false);
-      if (activePlayers.length < 2) {
-        showToast('É necessário ter pelo menos 2 jogadores ativos para gerar uma rodada.', 'error');
+      const presentPlayers = state.players.filter(p => getPlayerStatus(p) === 'active');
+      const requestedByePlayers = state.players.filter(p => getPlayerStatus(p) === 'bye');
+
+      if (presentPlayers.length + requestedByePlayers.length < 2 && presentPlayers.length < 2) {
+        showToast('É necessário ter pelo menos 2 jogadores ativos (presentes) para gerar uma rodada.', 'error');
         return;
       }
 
@@ -2539,6 +2588,14 @@
         return;
       }
 
+      // Reordenar mesas e garantir numeração sequencial
+      const regularMatches = pairings.filter(p => !p.isBye);
+      const byeMatches = pairings.filter(p => p.isBye);
+      let boardSeq = 1;
+      regularMatches.forEach(m => { m.board = boardSeq++; });
+      byeMatches.forEach(m => { m.board = boardSeq++; });
+      pairings = [...regularMatches, ...byeMatches];
+
       state.rounds.push({
         roundNumber: nextRoundNum,
         pairings
@@ -2552,33 +2609,64 @@
     }
 
     function chooseColorsFIDE(statA, statB, boardIdx) {
-      // Equilíbrio de cores (diferença de brancas - pretas) e alternância da última cor
+      // 1. Prioridade absoluta: alternar a cor da última partida jogada (ex.: Brancas -> Pretas)
+      const lastA = statA.colorHistory[statA.colorHistory.length - 1];
+      const lastB = statB.colorHistory[statB.colorHistory.length - 1];
+
+      if (lastA && lastB && lastA !== lastB) {
+        // Se A jogou de Pretas e B de Brancas na última rodada, A recebe Brancas e B recebe Pretas
+        return lastA === 'B'
+          ? [statA.player.id, statB.player.id]
+          : [statB.player.id, statA.player.id];
+      }
+
+      // Se apenas um dos jogadores possui histórico de cor na rodada anterior, respeita sua alternância
+      if (lastA && !lastB) {
+        return lastA === 'B'
+          ? [statA.player.id, statB.player.id]
+          : [statB.player.id, statA.player.id];
+      }
+      if (lastB && !lastA) {
+        return lastB === 'B'
+          ? [statB.player.id, statA.player.id]
+          : [statA.player.id, statB.player.id];
+      }
+
+      // 2. Se ambos tiveram a mesma última cor (ou nenhum jogou ainda):
+      // Desempata pelo equilíbrio acumulado de cores (quem jogou menos de Brancas recebe Brancas)
       const diffA = statA.whites - statA.blacks;
       const diffB = statB.whites - statB.blacks;
 
       if (diffA < diffB) return [statA.player.id, statB.player.id];
       if (diffB < diffA) return [statB.player.id, statA.player.id];
 
-      const lastA = statA.colorHistory[statA.colorHistory.length - 1];
-      const lastB = statB.colorHistory[statB.colorHistory.length - 1];
-
-      if (lastA === 'B' && lastB !== 'B') return [statA.player.id, statB.player.id];
-      if (lastB === 'B' && lastA !== 'B') return [statB.player.id, statA.player.id];
-      if (lastA === 'W' && lastB !== 'W') return [statB.player.id, statA.player.id];
-      if (lastB === 'W' && lastA !== 'W') return [statA.player.id, statB.player.id];
-
-      // Rodada 1 ou empate total: alterna por mesa
+      // 3. Empate total (Rodada 1 ou históricos idênticos): alterna por mesa
       return boardIdx % 2 === 0
         ? [statA.player.id, statB.player.id]
         : [statB.player.id, statA.player.id];
     }
 
+    function createExplicitByePairings(roundNum, standings) {
+      return standings
+        .filter(s => getPlayerStatus(s.player) === 'bye')
+        .map((s, idx) => ({
+          id: `m_${roundNum}_req_bye_${idx}_${s.player.id}`,
+          board: 999,
+          whiteId: s.player.id,
+          blackId: null,
+          result: '1-0',
+          isBye: true,
+          isForfeit: false
+        }));
+    }
+
     function generateSwissPairings(roundNum, standings, statsById) {
-      const pool = standings.filter(s => s.player.active !== false);
-      const pairings = [];
+      const explicitByes = createExplicitByePairings(roundNum, standings);
+      const pool = standings.filter(s => getPlayerStatus(s.player) === 'active');
+      const pairings = [...explicitByes];
       let board = 1;
 
-      // Atribuição de BYE caso número ímpar de jogadores
+      // Atribuição de BYE caso número ímpar de jogadores ativos
       if (pool.length % 2 === 1) {
         // Escolhe o jogador de menor pontuação/rating que ainda não recebeu BYE
         let byeIdx = -1;
@@ -2704,7 +2792,7 @@
       }
 
       const activeSortedBySeed = standings
-        .filter(s => s.player.active !== false)
+        .filter(s => getPlayerStatus(s.player) === 'active')
         .sort((a, b) => a.seed - b.seed);
 
       const topHalfCutoff = Math.ceil(activeSortedBySeed.length / 2);
@@ -2734,8 +2822,9 @@
         return '';
       };
 
-      const pool = standings.filter(s => s.player.active !== false);
-      const pairings = [];
+      const explicitByes = createExplicitByePairings(roundNum, standings);
+      const pool = standings.filter(s => getPlayerStatus(s.player) === 'active');
+      const pairings = [...explicitByes];
       let board = 1;
 
       if (pool.length % 2 === 1) {
@@ -2888,8 +2977,9 @@
     }
 
     function generateKnockoutPairings(roundNum, standings) {
-      const survivors = standings.filter(s => s.player.active !== false && !s.eliminated);
-      const pairings = [];
+      const explicitByes = createExplicitByePairings(roundNum, standings);
+      const survivors = standings.filter(s => getPlayerStatus(s.player) === 'active' && !s.eliminated);
+      const pairings = [...explicitByes];
       let board = 1;
 
       const pool = [...survivors];
@@ -3067,7 +3157,20 @@
 
             <!-- Botões de Resultado -->
             <div class="lg:col-span-4 flex flex-col items-center justify-center gap-1.5">
-              <div class="hidden lg:block text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Mesa ${m.board}</div>
+              <div class="flex items-center gap-2">
+                <span class="hidden lg:inline text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Mesa ${m.board}</span>
+                ${cloudState.viewerMode ? '' : `
+                  <button
+                    type="button"
+                    onclick="swapMatchColors(${currentRound.roundNumber}, '${m.id}')"
+                    title="Inverter cores das peças (Brancas ↔ Pretas)"
+                    class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-900 border border-slate-200 hover:border-amber-300 text-[10px] font-bold transition inline-flex items-center gap-1"
+                  >
+                    <i data-lucide="arrow-left-right" class="w-3 h-3"></i>
+                    <span>Inverter Cores</span>
+                  </button>
+                `}
+              </div>
               ${cloudState.viewerMode ? `
                 <div class="px-4 py-1.5 rounded-xl bg-slate-100 border border-slate-200 font-mono text-sm font-extrabold text-slate-800">
                   ${m.result ? m.result.replace('0.5-0.5', '½ - ½') : 'Em jogo'}
@@ -3102,11 +3205,41 @@
           </div>
         `;
       }).join('');
+      lucide.createIcons();
     }
 
     function selectRoundView(roundNum) {
       state.selectedRoundView = roundNum;
       renderRoundsView();
+    }
+
+    function swapMatchColors(roundNum, matchId) {
+      if (cloudState.viewerMode) return;
+      const round = state.rounds.find(r => r.roundNumber === roundNum);
+      if (!round) return;
+      const match = round.pairings.find(p => p.id === matchId);
+      if (!match || match.isBye || !match.blackId) return;
+
+      const prevWhite = match.whiteId;
+      match.whiteId = match.blackId;
+      match.blackId = prevWhite;
+
+      // Se já houver resultado lançado na mesa, inverte o placar correspondentemente
+      const invertResultMap = {
+        '1-0': '0-1',
+        '0-1': '1-0',
+        '1F-0F': '0F-1F',
+        '0F-1F': '1F-0F',
+        '0.5-0.5': '0.5-0.5',
+        '0F-0F': '0F-0F'
+      };
+      if (match.result && invertResultMap[match.result]) {
+        match.result = invertResultMap[match.result];
+      }
+
+      saveState();
+      renderRoundsView();
+      showToast(`Cores invertidas na Mesa ${match.board}.`, 'info');
     }
 
     function setMatchResult(roundNum, matchId, result) {
